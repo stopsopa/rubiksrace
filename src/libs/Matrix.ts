@@ -4,8 +4,6 @@ import produceDomElementsForMatrix from "./produceDomElementsForMatrix.ts";
 
 import prepareRandomizedColorsSet from "./prepareRandomizedColorsSet.ts";
 
-import getAbsoluteHeightOfElement from "./getAbsoluteHeightOfElement.ts";
-
 import thFactory from "./thFactory.ts";
 
 import { BLANK, map, type Blank } from "./constants.ts";
@@ -72,17 +70,19 @@ class Matrix {
     }
   }
 
-  resize() {
-    // matrix is a square: it has to fit in the height AND in the width of its section
-    const available = Math.min(getAbsoluteHeightOfElement(this.element), this.element.offsetWidth);
-
-    const boxSpan = Math.floor(available / this.rows);
+  /**
+   * @param size - length of the side of the square (in px) this matrix can take, decided by Rubiks.ts layout()
+   */
+  resize(size: number) {
+    const boxSpan = Math.max(0, Math.floor(size / this.rows));
     this.boxSpan = boxSpan;
     this.element.style.setProperty(`--box-${this.name}-size`, `${boxSpan * this.rows}px`);
 
     const boxMargin = Math.floor(boxSpan * 0.1);
     this.boxMargin = boxMargin;
     this.element.style.setProperty(`--box-${this.name}-margin`, `${boxMargin}px`);
+    // tile is smaller than its cell by boxMargin, moving it by half of that centers it in the cell
+    this.element.style.setProperty(`--box-${this.name}-offset`, `${boxMargin / 2}px`);
 
     const boxWidth = boxSpan - boxMargin;
     this.boxWidth = boxWidth;

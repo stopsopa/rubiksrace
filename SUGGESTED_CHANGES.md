@@ -272,26 +272,6 @@ also things you would not pick for children (while testing I got a drawing of a 
 url.searchParams.set("rating", "g");
 ```
 
-### 1.9 🟠 Tiles are not centred: whole board is shifted by half of the gap
-
-**Where:** `src/libs/Matrix.ts` `resize()`, `src/libs/Rubiks.css` (`transform: translate(var(--box-*-margin), ...)`).
-
-**Problem:** each tile is `span - margin` wide and moved by a full `margin` right and down. So there is a gap of `margin` on the left/top of the board
-and none on the right/bottom. Visible in single player on a narrow screen: last column touches the edge of the screen, first one does not.
-
-**Solution:** move tiles by half of the margin. In `Matrix.ts resize()`:
-
-```ts
-this.element.style.setProperty(`--box-${this.name}-margin`, `${boxMargin}px`);
-this.element.style.setProperty(`--box-${this.name}-offset`, `${boxMargin / 2}px`); // new
-```
-
-in `Rubiks.css`, for `top`, `mid` and `bot`:
-
-```css
-transform: translate(var(--box-bot-offset), var(--box-bot-offset));
-```
-
 ### 1.10 🟠 Single player in landscape: pattern above the board wastes the width
 
 **Where:** `src/libs/Rubiks.css`.
@@ -317,7 +297,9 @@ and there are wide empty areas on the sides.
 }
 ```
 
-`Matrix.resize()` already takes `Math.min(height, width)` of its section, so no change in TypeScript is needed. Worth checking how `.botstat` (the cog) looks then.
+Sizes of the squares are calculated in `Rubiks.ts` `layout()`, it needs a third branch for this case:
+`board = Math.min(height, Math.floor(((width - gap) * 5) / 7))` and `pattern = Math.min(Math.floor((board * 3) / 5), width - gap - board)`,
+and `.mid` needs `margin: 0 var(--section-gap)` instead of the vertical one. Worth checking where the menu button lands then.
 
 ### 1.11 🟢 `changeRows()` can't work
 
@@ -347,6 +329,7 @@ Small things, each is a one line deletion:
 | `src/rubiks-mount.entry.ts` | `console.log("window.instance", ...)` on every start | delete |
 | `build/preprocessed.js` (template in `libs/preprocessor.js`) | `log("const env = window.env")` on every start, `window.log` global | delete both from the template |
 | `src/libs/log.ts` | `try/catch` around creating an arrow function can never catch anything | `export default (...args: unknown[]) => console.log("rubiks.js log", ...args);` |
+| `SUGGESTED_CHANGES.md` | point 1.9 (tiles not centred) was implemented together with the new layout, number is skipped | nothing |
 | `src/libs/resizeEvent.ts` | the callback is executed twice (`requestAnimationFrame` × 2), `window resize` and `document scroll` listeners duplicate `ResizeObserver` | leave only `ResizeObserver` and one `requestAnimationFrame` |
 | `src/game.html` | `.parent { display: fixed; }` is not valid css (ignored by the browser), `<title>Document</title>` | `position: fixed; inset: 0;` and `<title>Rubik's Race</title>` |
 | `src/index.html` | `<script src="/js/github.js">`: file is not in this repository, 404 locally (exists only on stopsopa.github.io) | accept or use the absolute url `https://stopsopa.github.io/js/github.js` |

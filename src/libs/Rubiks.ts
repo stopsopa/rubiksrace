@@ -180,11 +180,7 @@ class Rubiks {
 
     this.mb = new Matrix("bot", q(this.parent, ".bot"), this.rows, false, () => this.checkPlayer1());
 
-    const { internalEvent, unmountEvent } = resizeEvent(this.parent, () => {
-      this.mt.resize();
-      this.mm.resize();
-      this.mb.resize();
-    });
+    const { internalEvent, unmountEvent } = resizeEvent(this.parent, () => this.layout());
 
     this.resizeEvent = internalEvent;
 
@@ -268,6 +264,47 @@ class Rubiks {
         this.parent.removeEventListener("input", event);
       });
     }
+  }
+
+  /**
+   * Decides how big the boards and the pattern are, to fill the screen as much as possible:
+   *   two players:   board, pattern, board   stacked one under another
+   *   single player: pattern, board
+   * Pattern sticks to the boards (only small gap), what is left of the height is split equally above and below.
+   */
+  layout() {
+    const style = window.getComputedStyle(this.parent);
+
+    const width = this.parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+
+    const height = this.parent.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+
+    // space between the pattern and a board, defined in Rubiks.css
+    const gap = parseFloat(style.getPropertyValue("--section-gap")) || 0;
+
+    let board: number;
+
+    let pattern: number;
+
+    if (this.modeIsSingle()) {
+      // pattern takes 2/7 of the height, board 5/7 ...
+      board = Math.min(width, Math.floor(((height - gap) * 5) / 7));
+
+      // ... but when the board is limited by the width (portrait phone), pattern can use what is left,
+      // up to the point where its tiles are as big as tiles of the board
+      pattern = Math.min(Math.floor((board * 3) / 5), height - gap - board);
+    } else {
+      board = Math.min(width, Math.floor(((height - 2 * gap) * 5) / 12));
+
+      pattern = Math.min(Math.floor((board * 3) / 5), height - 2 * gap - 2 * board);
+    }
+
+    // menu button lives in the top left corner (8px + 44px + 8px), in two players mode the board can reach there
+    this.parent.classList.toggle("menu-aside", !this.modeIsSingle() && (width - board) / 2 < 60);
+
+    this.mt.resize(board);
+    this.mm.resize(pattern);
+    this.mb.resize(board);
   }
 
   checkPlayer1(force: boolean = false) {

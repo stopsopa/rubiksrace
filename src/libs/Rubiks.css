@@ -12,7 +12,8 @@
  *     dialog
  *
  * Each of .top, .mid, .bot contains:  div (centering) > div (square with tiles) > div.COLOR (tile)
- * Variables --box-(top|mid|bot)-(size|width|margin) are set by Matrix.ts resize()
+ * Variables --box-(top|mid|bot)-(size|width|margin|offset) are set by Matrix.ts resize(),
+ * sizes of the squares are calculated in Rubiks.ts layout()
  */
 .rubiks {
   touch-action: none;
@@ -25,7 +26,13 @@
   display: flex;
   align-items: stretch;
   flex-direction: column;
+  /* for the menu button */
+  position: relative;
+  /* boards and the pattern are packed together in the middle of the screen */
+  justify-content: center;
   overflow: hidden;
+  /* space between the pattern and the boards (read also by Rubiks.ts layout()) */
+  --section-gap: 6px;
   /* little space between the boards and the edges of the screen */
   --edge-padding: 10px;
   box-sizing: border-box;
@@ -37,24 +44,18 @@
   padding-top: 0;
 }
 
-/* ---- sections: height of the screen is split in proportions 5 : 2 : 5 (two players) or 2 : 5 (single player) */
+/* ---- sections: each one is exactly as high as its square */
 
 .rubiks > div.top,
 .rubiks > div.mid,
 .rubiks > div.bot {
   display: flex;
-  flex-shrink: 1;
-  flex-basis: 0;
-  min-height: 0;
+  flex: none;
   align-items: center;
   justify-content: center;
 }
-.rubiks > div.top,
-.rubiks > div.bot {
-  flex-grow: 5;
-}
 .rubiks > div.mid {
-  flex-grow: 2;
+  margin: var(--section-gap) 0;
 }
 
 /* single player: board of the second player disappears completely, pattern and one board take full height */
@@ -72,7 +73,6 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 100%;
 }
 
 /* ---- square with tiles */
@@ -109,19 +109,19 @@
 .rubiks > div.top > div > div > div {
   height: var(--box-top-width);
   width: var(--box-top-width);
-  transform: translate(var(--box-top-margin), var(--box-top-margin));
+  transform: translate(var(--box-top-offset), var(--box-top-offset));
   border-radius: var(--box-top-margin);
 }
 .rubiks > div.mid > div > div > div {
   height: var(--box-mid-width);
   width: var(--box-mid-width);
-  transform: translate(var(--box-mid-margin), var(--box-mid-margin));
+  transform: translate(var(--box-mid-offset), var(--box-mid-offset));
   border-radius: var(--box-mid-margin);
 }
 .rubiks > div.bot > div > div > div {
   height: var(--box-bot-width);
   width: var(--box-bot-width);
-  transform: translate(var(--box-bot-margin), var(--box-bot-margin));
+  transform: translate(var(--box-bot-offset), var(--box-bot-offset));
   border-radius: var(--box-bot-margin);
 }
 .rubiks .RED {
@@ -143,17 +143,18 @@
   background-color: #f29538;
 }
 
-/* ---- bars between sections: they take no height, menu button floats over the empty area next to the pattern */
+/* ---- bars between sections: they take no height, menu button (burger) sits in the top left corner of the game */
 
 .rubiks > div.topstat,
 .rubiks > div.botstat {
-  position: relative;
   height: 0;
 }
 .rubiks > div.botstat button {
+  /* relative to .rubiks */
   position: absolute;
+  z-index: 1;
   left: 8px;
-  bottom: 8px;
+  top: 8px;
   /* 44px: minimal comfortable target for a finger */
   width: 44px;
   height: 44px;
@@ -167,6 +168,15 @@
   transition:
     background-color 0.15s ease,
     color 0.15s ease;
+}
+/* set by Rubiks.ts layout() when the top left corner is covered by the board of the second player
+   (two players on a narrow screen): button goes next to the pattern, there is always free space there */
+.rubiks.menu-aside > div.botstat {
+  position: relative;
+}
+.rubiks.menu-aside > div.botstat button {
+  top: auto;
+  bottom: 8px;
 }
 .rubiks > div.botstat button svg {
   display: block;
