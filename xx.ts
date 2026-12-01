@@ -94,7 +94,7 @@ set -e
 export NODE_OPTIONS=""
 /bin/bash build.sh        
 `,
-      description: `build is build`,
+      description: `preprocessor + vendor + transpilation of each src/**/*.ts to *.js next to the original  [build.sh]`,
       confirm: false,
     },
     [`start`]: {
@@ -103,8 +103,24 @@ set -e
 export NODE_OPTIONS=""        
 /bin/bash dev.sh         
 `,
-      description: `launch webpack and esbuild - will NOT launch browser nor IDE`,
+      description: `launch tsc in watch mode (transpilation) and the server - will NOT launch browser nor IDE  [dev.sh]`,
       confirm: false,
+    },
+    [`typecheck`]: {
+      command: `
+set -e
+export NODE_OPTIONS=""
+pnpm run typecheck "\${@}"
+`,
+      description: `typecheck all src/**/*.ts (also tests), emits nothing. Arguments go to tsc, e.g.: xx typecheck --watch`,
+    },
+    [`transpile`]: {
+      command: `
+set -e
+export NODE_OPTIONS=""
+pnpm run transpile "\${@}"
+`,
+      description: `transpile each src/**/*.ts to *.js next to the original, no typechecking. Arguments go to tsc, e.g.: xx transpile --watch`,
     },
     [`test`]: {
       command: `
@@ -116,7 +132,7 @@ cat <<EEE
 
 EEE
 `,
-      description: `helper script running all unit jest tests`,
+      description: `helper script running all unit tests (node:test, straight from *.test.ts files)`,
       confirm: false,
     },
     [`testall`]: {
@@ -125,7 +141,7 @@ set -e
 export NODE_OPTIONS=""
 /bin/bash testall.sh	        
 `,
-      description: `it's doing few things: it tries to stop server (if it's running already), then builds, launches server, runs jest and the playwright`,
+      description: `builds (preprocessor + vendor + transpilation) and runs all unit tests  [testall.sh]`,
       confirm: false,
     },
     [`preprocessor`]: {

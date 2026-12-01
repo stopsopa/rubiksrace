@@ -26,6 +26,25 @@ And I wanted multiplayer for my children.
 I thought I can build it in reasonable amount of time and it worked as planned.
 
 # dev notes
+
+Requirements: node >= 22.18, [pnpm](https://pnpm.io/), optionally [xx](https://github.com/stopsopa/xx)
+
+```sh
+pnpm install
+
+/bin/bash dev.sh            # xx start      - tsc in watch mode + server: http://localhost:4292/src/game.html
+/bin/bash build.sh          # xx build      - one time build (the same is executed in github actions)
+pnpm run typecheck          # xx typecheck  - typechecking only, emits nothing
+pnpm run transpile          # xx transpile  - transpilation only, no typechecking
+/bin/bash test.sh           # unit tests (node:test, straight from *.test.ts files)
+```
+
+There is no bundler: game is written in TypeScript, each `src/**/*.ts` file is transpiled by `tsc` to `*.js` file
+right next to the original (those `*.js` files are not committed) and the browser loads them one by one as native ES modules,
+following the imports, starting from `<script type="module" src="./rubiks-mount.entry.js">` in [src/game.html](src/game.html).
+
+Imports are written with `.ts` extension (`import x from "./x.ts"`), `tsc` rewrites them to `.js` in emitted files.
+
 also using: https://github.com/stopsopa/sounds
 
 tools:

@@ -21,11 +21,17 @@ jobs:
     runs-on: ubuntu-22.04 # https://github.com/actions/runner-images#available-images
     timeout-minutes: 4
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v3
+      - uses: actions/checkout@v4
+
+      # version of pnpm is taken from "packageManager" field in package.json
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
         with:
-          node-version: 18.7.0
-          cache: "yarn"
+          # >= 22.18 is needed: unit tests are executed by node straight from *.ts files
+          node-version: 24
+          # caches pnpm store, key is based on pnpm-lock.yaml
+          cache: "pnpm"
 
       # - name: printenv
       #   run: printenv
@@ -62,35 +68,18 @@ jobs:
       - name: Debug github
         run: echo '${{ toJson(github) }}'
 
-      - name: test before bringing cache
-        run: |
-          set -x
-          pwd
-          ls -la
-          ls -la node_modules || true
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
-      - uses: actions/cache/restore@v3 # https://github.com/actions/cache/blob/main/examples.md#node---yarn
-        id: restore-cache
-        with:
-          path: node_modules
-          key: ${{ runner.os }}-yarn-${{ hashFiles('**/yarn.lock') }}
+      - name: Typecheck
+        run: pnpm run typecheck
 
-      - name: test if cache revived?
-        run: |
-          set -x
-          pwd
-          ls -la
-          ls -la node_modules || true
+      - name: Unit tests
+        run: /bin/bash test.sh
 
-      - name: Yarn install
-        run: yarn install --production=false
-
-      - uses: actions/cache/save@v3 # https://github.com/actions/cache/blob/main/caching-strategies.md#reusing-primary-key-from-restore-cache-as-input-to-save-action
-        with:
-          path: node_modules
-          key: ${{ steps.restore-cache.outputs.cache-primary-key }}
-
-      - name: Build
+      # generates build/preprocessed.js, src/vendor/canvas-confetti.js
+      # and transpiles each src/**/*.ts to *.js next to the original (no bundling)
+      - name: Build (transpilation of *.ts to *.js)
         run: /bin/bash build.sh
 
       # - name: test cli (using routes endpoint)
@@ -107,7 +96,7 @@ jobs:
         run: /bin/bash .github/clean_before_artifact.sh
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v1
+        uses: actions/upload-pages-artifact@v3
         with:
           path: .
 
@@ -121,7 +110,7 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v2
+        uses: actions/deploy-pages@v4
         with:
           error_count: 3
           # https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#example-of-onworkflow_callsecrets

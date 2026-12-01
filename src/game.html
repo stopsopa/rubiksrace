@@ -18,14 +18,14 @@
         height: 100svh;
       }
     </style>
-    <link rel="stylesheet" href="../dist/rubiks.bundle.css" />
+    <link rel="stylesheet" href="./libs/Rubiks.css" />
   </head>
   <body>
     <div class="parent">
       <div class="rubiks"></div>
     </div>
     <script src="../build/preprocessed.js"></script>
-    <script src="../dist/rubiks.bundle.js"></script>
-    <script src="../dist/rubiks-mount.bundle.js"></script>
+    <!-- native esm, no bundling: *.js files are transpiled from *.ts (pnpm run transpile) -->
+    <script type="module" src="./rubiks-mount.entry.js"></script>
   </body>
 </html>

@@ -1,0 +1,32 @@
+{
+  // typechecking of everything (also tests), nothing is emitted:  pnpm run typecheck
+  // for transpilation see tsconfig.build.json
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+
+    "strict": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+
+    // every file is transpiled on its own (1 *.ts -> 1 *.js), so:
+    // - no syntax which needs more than removing types (enum, namespace, parameter properties)
+    // - imports/exports are left exactly as written ("import type" for types)
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+
+    // imports are written with .ts extension (node runs tests straight from *.ts files)
+    // and rewritten to .js in the emitted files (for the browser)
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
+
+    "noEmit": true
+  },
+  "include": ["src/**/*.ts"]
+}

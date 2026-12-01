@@ -16,7 +16,7 @@
         box-shadow: 0 0 10px 4px #c3c3e4;
       }
     </style>
-    <link rel="stylesheet" href="/dist/rubiks.bundle.css" />
+    <link rel="stylesheet" href="./libs/Rubiks.css" />
   </head>
   <body>
     rubiks race
@@ -48,8 +48,9 @@
         </div>
       </div>
     </div>
-    <script src="/dist/rubiks.bundle.js"></script>
-    <script>
+    <script type="module">
+      import rubiks from "./libs/mounter.js";
+
       const log = console.log;
       const w = document.querySelector("#width");
       const h = document.querySelector("#height");

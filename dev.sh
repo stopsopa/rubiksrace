@@ -20,7 +20,7 @@ set -e
 
 if [ ! -d "${_DIR}/node_modules" ]; then
 
-  yarn
+  pnpm install
 fi
 
 source "${_DIR}/bash/colours.sh";
@@ -55,22 +55,23 @@ trap _kill EXIT;
 
 node libs/preprocessor.js
 
+pnpm run vendor
+
 LOGFILE="${_DIR}/var/log.log"
 
 rm -rf "${LOGFILE}"
 
-# /bin/bash "${_DIR}/bash/proc/run-with-flag-and-kill.sh" "1_${FLAG}" \
-# node node_modules/.bin/webpack --watch 2>&1 >> "${LOGFILE}" &
-node node_modules/.bin/webpack --watch --name "webpack_${FLAG}" 1> >(/bin/bash bash/dlogger.sh " " webpack >> "${LOGFILE}") 2> >(/bin/bash bash/dlogger.sh e webpack >> "${LOGFILE}") &
-PID1="${!}"  
+# src/**/*.ts -> src/**/*.js on every change (each file transpiled individually, next to the original, no bundling)
+# called directly through node (not "pnpm run transpile:watch") to have PID of the real process for _kill
+node node_modules/typescript/bin/tsc -p tsconfig.build.json --watch --preserveWatchOutput 1> >(/bin/bash bash/dlogger.sh " " "tsc    " >> "${LOGFILE}") 2> >(/bin/bash bash/dlogger.sh e "tsc    " >> "${LOGFILE}") &
+PID1="${!}"
 
-# WAITINGMESSAGE="hidden modules" # this text shows at the end of webpack build
-WAITINGMESSAGE="compiled successfully in" # this text shows at the end of webpack build
+WAITINGMESSAGE="Watching for file changes" # this text shows at the end of first tsc compilation
 
 cat <<EEE
 
 
-  Now let's wait for webpack to spit '${WAITINGMESSAGE}' message
+  Now let's wait for tsc to spit '${WAITINGMESSAGE}' message
   if it takes too long go and inspect 
     ${LOGFILE}
 
@@ -81,8 +82,7 @@ while [ "$(cat "${LOGFILE}" | grep "${WAITINGMESSAGE}")" = "" ]
 do
   sleep 1;
 
-  # echo "================================ waiting for webpack to finish build ================================" >> "${LOGFILE}"
-  echo "================================ waiting for webpack to finish build ================================" 1> >(/bin/bash bash/dlogger.sh " " "server " >> "${LOGFILE}") 
+  echo "================================ waiting for tsc to finish transpilation ================================" 1> >(/bin/bash bash/dlogger.sh " " "server " >> "${LOGFILE}") 
 done
 
 # /bin/bash "${_DIR}/bash/proc/run-with-flag-and-kill.sh" "2_${FLAG}" \
@@ -92,7 +92,7 @@ PID2="${!}"
 
 set -e
 
-/bin/bash bash/proc/pid-is-running.sh ${PID1} "webpack process" 
+/bin/bash bash/proc/pid-is-running.sh ${PID1} "tsc process" 
 
 /bin/bash bash/proc/pid-is-running.sh ${PID2} "server process" 
 

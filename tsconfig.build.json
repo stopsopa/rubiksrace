@@ -1,0 +1,12 @@
+{
+  // transpilation: each src/**/*.ts gets its *.js right next to it (no outDir, no bundling):  pnpm run transpile
+  // type errors don't stop the emit, typechecking is a separate command:  pnpm run typecheck
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "noCheck": true,
+    "removeComments": false
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/*.test.ts"]
+}

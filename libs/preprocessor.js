@@ -2,10 +2,6 @@ import fs from "fs";
 
 import path from "path";
 
-import mkdirp from "mkdirp";
-
-import node from "detect-node";
-
 import stringToRegex from "./stringToRegex.js";
 
 import env from "./env.js";
@@ -20,10 +16,6 @@ const targets = [
   // path.resolve(__dirname, "..", "public", "preprocessed.js"),
   path.resolve(__dirname, "..", "build", "preprocessed.js"),
 ];
-
-if (!node) {
-  throw th(`${__dirname} script should not be ever included in browser code`);
-}
 
 const envfile = path.resolve(__dirname, "..", ".env");
 
@@ -88,7 +80,7 @@ targets.forEach((target) => {
   const dir = path.dirname(target);
 
   if (!fs.existsSync(dir)) {
-    mkdirp.sync(dir);
+    fs.mkdirSync(dir, { recursive: true });
   }
 
   fs.writeFileSync(

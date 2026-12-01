@@ -56,6 +56,16 @@ if [ "${EXPOSE_EXTRA_ENV_VARIABLES}" = "" ]; then
     exit 1
 fi
 
+if [ ! -d "node_modules" ]; then
+
+  pnpm install --frozen-lockfile
+fi
+
+# build/preprocessed.js - env vars exposed to the browser
 node libs/preprocessor.js
 
-node node_modules/.bin/webpack
+# src/vendor/canvas-confetti.js - copy of the library from node_modules, to import it in the browser without bundler
+pnpm run vendor
+
+# src/**/*.ts -> src/**/*.js (each file transpiled individually, next to the original, no bundling)
+pnpm run transpile

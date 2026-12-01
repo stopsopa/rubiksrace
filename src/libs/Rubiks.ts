@@ -1,0 +1,398 @@
+import thFactory from "./thFactory.ts";
+
+import Matrix, { type Cell } from "./Matrix.ts";
+
+import resizeEvent from "./resizeEvent.ts";
+
+import Modal from "./Modal.ts";
+
+import Confetti from "./Confetti.ts";
+
+import compare from "./compare.ts";
+
+import SoundsRandom from "./SoundsRandom.ts";
+
+import SoundsSet from "./SoundsSet.ts";
+
+import q from "./q.ts";
+
+const th = thFactory("Rubiks.ts");
+
+export type RubiksOptions = {
+  html: string;
+  // should put an image celebrating the win in the given element
+  getImage: (imagebox: HTMLElement) => Promise<void> | void;
+  // persistent state (mode, names of the players)
+  stateGet: (key: string) => string | null | undefined;
+  stateSet: (key: string, value: string) => void;
+};
+
+type DialogBlock = "opt" | "win";
+
+const dialogBlocks: DialogBlock[] = ["opt", "win"];
+
+class Rubiks {
+  opt: RubiksOptions;
+  parent: HTMLElement;
+  player1: string;
+  player2: string;
+  rows: number;
+  confetti: Confetti;
+  soundWin: SoundsRandom;
+  soundAction: SoundsSet;
+  modalOptions!: Modal;
+  // board of player 2 (top), pattern (mid), board of player 1 (bot)
+  mt!: Matrix;
+  mm!: Matrix;
+  mb!: Matrix;
+  resizeEvent?: () => void;
+  unmountResize?: () => void;
+  unmountEvents?: (() => void)[];
+
+  constructor(parent: HTMLElement, opt?: Partial<RubiksOptions>) {
+    this.opt = {
+      html: `<div class="top">
+    <div>
+      <div></div>
+    </div>
+  </div>
+  <div class="topstat">
+    <button>mode</button>
+  </div>
+  <div class="mid">
+    <div>
+      <div></div>
+    </div>
+  </div>
+  <div class="botstat">
+    <button data-function="options">⚙️</button>
+  </div>
+  <div class="bot">
+    <div>
+      <div></div>
+    </div>
+  </div>
+  <dialog data-function="options">
+    <div class="opt">
+      <label> <input type="radio" name="mode" value="single" tabindex="0" /> single player </label>
+      <br />
+      <label> <input type="radio" name="mode" value="double" tabindex="0" /> two players </label>
+      <br />
+      <label>Player 1: <input class="name" name="player1" /></label>
+      <br />
+      <label>Player 2: <input class="name" name="player2" /></label>
+    </div>
+    <div class="win">
+      <div class="image"></div>
+      <div class="text"></div>
+    </div>
+    <br />
+    &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;
+    &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;
+    <button data-function="close">close</button>
+    <button data-function="shuffle">shuffle</button>
+  </dialog>`,
+      getImage: async (imagebox) => {
+        imagebox.innerHTML = "";
+        const img = document.createElement("img");
+        img.src = `https://stopsopa.github.io/sounds/img/youwin.jpg`;
+        imagebox.appendChild(img);
+      },
+      stateGet: () => undefined,
+      stateSet: () => {},
+      ...opt,
+    };
+
+    this.player1 = this.opt.stateGet("player1") || "";
+    this.player2 = this.opt.stateGet("player2") || "";
+
+    parent.innerHTML = this.opt.html;
+
+    this.parent = parent;
+
+    if (this.opt.stateGet("mode") === "one") {
+      this.parent.classList.add("single");
+    } else {
+      this.parent.classList.remove("single");
+    }
+
+    this.rows = 5;
+
+    this.confetti = new Confetti();
+
+    this.soundWin = new SoundsRandom([
+      "https://stopsopa.github.io/sounds/win/ES_Kids_Hooray.mp3",
+      "https://stopsopa.github.io/sounds/win/biiiii.wav",
+      "https://stopsopa.github.io/sounds/win/ES_Children_Voice_Clip_5.mp3",
+      "https://stopsopa.github.io/sounds/win/ES_Kids_Boo.mp3",
+      "https://stopsopa.github.io/sounds/win/hiya-win.wav",
+      "https://stopsopa.github.io/sounds/win/ES_Human_Voice_Clip_165.mp3",
+      "https://stopsopa.github.io/sounds/win/gibberish-talk.wav",
+      "https://stopsopa.github.io/sounds/win/ES_Kids_Yeah_1.mp3",
+      "https://stopsopa.github.io/sounds/win/ES_Human_Voice_Clip_190.mp3",
+      "https://stopsopa.github.io/sounds/win/ahooo.wav",
+      "https://stopsopa.github.io/sounds/win/animals-win-group.wav",
+      "https://stopsopa.github.io/sounds/win/hiya-2259.wav",
+    ]);
+
+    this.soundAction = new SoundsSet({
+      "pop-pff": "https://stopsopa.github.io/sounds/click/pop-low.wav",
+      "pop-funny": "https://stopsopa.github.io/sounds/click/mixkit-electric-pop-2365.wav",
+      pop: "https://stopsopa.github.io/sounds/click/QKTA234-pop.mp3",
+      "pop-high": "https://stopsopa.github.io/sounds/click/pop-high.wav",
+      arcade1: "https://stopsopa.github.io/sounds/click/index.wav",
+      arcade2: "https://stopsopa.github.io/sounds/click/506288-SBsfi2-Simple_Arcade_Select_002.mp3",
+      pruiii: "https://stopsopa.github.io/sounds/click/pruiii.wav",
+    });
+
+    this.init();
+  }
+
+  init() {
+    this.unmount();
+
+    const unmountEvents: (() => void)[] = [];
+
+    this.unmountEvents = unmountEvents;
+
+    this.parent.classList.add("rubiks");
+
+    this.modalOptions = new Modal(q<HTMLDialogElement>(this.parent, `dialog[data-function="options"]`));
+
+    this.mt = new Matrix("top", q(this.parent, ".top"), this.rows, false, () => this.checkPlayer2());
+
+    this.mm = new Matrix("mid", q(this.parent, ".mid"), this.rows - 2, true);
+
+    this.mb = new Matrix("bot", q(this.parent, ".bot"), this.rows, false, () => this.checkPlayer1());
+
+    const { internalEvent, unmountEvent } = resizeEvent(this.parent, () => {
+      this.mt.resize();
+      this.mm.resize();
+      this.mb.resize();
+    });
+
+    this.resizeEvent = internalEvent;
+
+    this.unmountResize = unmountEvent;
+
+    // keybindings
+    {
+      const event = (e: KeyboardEvent) => {
+        switch (e.key) {
+          case "1":
+            this.checkPlayer1(true);
+            break;
+          case "2":
+            this.checkPlayer2(true);
+            break;
+        }
+      };
+      document.addEventListener("keydown", event);
+      unmountEvents.push(() => {
+        document.removeEventListener("keydown", event);
+      });
+    }
+
+    // all below is done using event delegation on the parent element
+
+    {
+      const event = (e: Event) => {
+        const target = e.target as HTMLElement;
+
+        if (target.matches(`input[type="radio"][name="mode"]`)) {
+          const single = (target as HTMLInputElement).value === "single";
+
+          this.modeSwitch(single);
+
+          this.opt.stateSet("mode", single ? "one" : "two");
+
+          return;
+        }
+
+        if (target.matches(`button[data-function="options"]`)) {
+          this.optionsOpen("opt");
+
+          return;
+        }
+
+        if (target.matches(`dialog[data-function="options"] button[data-function="close"]`)) {
+          this.optionsClose();
+
+          return;
+        }
+
+        if (target.matches(`dialog[data-function="options"] button[data-function="shuffle"]`)) {
+          this.init();
+
+          this.optionsClose();
+        }
+      };
+      this.parent.addEventListener("click", event);
+      unmountEvents.push(() => {
+        this.parent.removeEventListener("click", event);
+      });
+    }
+
+    {
+      const event = (e: Event) => {
+        const target = e.target as HTMLInputElement;
+
+        if (target.matches(`.name`)) {
+          const prop = target.getAttribute("name");
+
+          if (prop === "player1" || prop === "player2") {
+            this[prop] = target.value;
+
+            this.opt.stateSet(prop, target.value);
+          }
+        }
+      };
+      this.parent.addEventListener("input", event);
+      unmountEvents.push(() => {
+        this.parent.removeEventListener("input", event);
+      });
+    }
+  }
+
+  checkPlayer1(force: boolean = false) {
+    if (compareElements(this.mm.m, this.mb.m) || force) {
+      this.optionsOpen("win");
+
+      this.confetti.up();
+
+      this.soundWin.randomPlay();
+
+      const text = q(this.parent, '[data-function="options"] .win .text');
+
+      if (this.modeIsSingle()) {
+        text.innerHTML = "You win";
+      } else {
+        text.innerHTML = `${this.player1} win`;
+      }
+    }
+  }
+
+  checkPlayer2(force: boolean = false) {
+    if (compareElements(this.mm.m, this.mt.m) || force) {
+      this.optionsOpen("win");
+
+      q(this.parent, "dialog").classList.add("rubiks-race-canvas-180");
+
+      this.confetti.down();
+
+      this.soundWin.randomPlay();
+
+      const text = q(this.parent, '[data-function="options"] .win .text');
+
+      text.innerHTML = `${this.player2} win`;
+    }
+  }
+
+  showDialogBlock(block: DialogBlock) {
+    if (!dialogBlocks.includes(block)) {
+      throw th(
+        `showDialogBlock() block >${block}< is not on the list of available blocks >${dialogBlocks.join(",")}<`,
+      );
+    }
+
+    dialogBlocks.forEach((b) => {
+      q(this.parent, `.${b}`).style.display = b === block ? "block" : "none";
+    });
+
+    q(this.parent, '[data-function="close"]').style.display = block === "opt" ? "block" : "none";
+  }
+
+  optionsOpen(block: DialogBlock) {
+    q(this.parent, "dialog").classList.remove("rubiks-race-canvas-180");
+
+    this.showDialogBlock(block);
+
+    q<HTMLInputElement>(
+      this.parent,
+      `input[type="radio"][name="mode"][value="${this.modeIsSingle() ? "single" : "double"}"]`,
+    ).checked = true;
+
+    q<HTMLInputElement>(this.parent, '[name="player1"]').value = this.player1;
+    q<HTMLInputElement>(this.parent, '[name="player2"]').value = this.player2;
+
+    if (block === "win") {
+      this.opt.getImage(q(this.parent, ".win  .image"));
+    }
+
+    this.modalOptions.show();
+  }
+
+  optionsClose() {
+    this.modalOptions.hide();
+  }
+
+  unmount(empty: boolean = false) {
+    if (typeof this.unmountResize === "function") {
+      this.unmountResize();
+    }
+
+    if (Array.isArray(this.unmountEvents)) {
+      let unmount;
+      while ((unmount = this.unmountEvents.shift())) {
+        unmount();
+      }
+    }
+
+    this.mt && this.mt.unmount();
+    this.mm && this.mm.unmount();
+    this.mb && this.mb.unmount();
+
+    if (empty) {
+      this.parent.innerHTML = "";
+    }
+
+    this.parent.classList.remove("rubiks");
+  }
+
+  modeIsSingle() {
+    return this.parent.classList.contains("single");
+  }
+
+  modeSwitch(single: boolean = true) {
+    this.parent.classList[single ? "add" : "remove"]("single");
+
+    this.resizeEvent?.();
+  }
+
+  changeRows(rows: number | string) {
+    if (!/^\d+$/.test(String(rows))) {
+      throw th(`rows don't match \\d+ regex`);
+    }
+
+    const parsed = parseInt(String(rows), 10);
+
+    if (parsed < 5) {
+      throw th(`rows shouldn't be smaller than 5`);
+    }
+
+    if (parsed > 10) {
+      throw th(`rows shouldn't be bigger than 10`);
+    }
+
+    if ((parsed + 1) % 2) {
+      throw th(`rows should be odd, but it is >${parsed}<`);
+    }
+
+    this.rows = parsed;
+  }
+}
+
+/**
+ * Pattern (small) has only tiles, board (big) has tiles and one BLANK
+ */
+function compareElements(small: Cell[][], big: Cell[][]) {
+  return compare(small, big, (a, b) => {
+    if (a === 0 || b === 0) {
+      return a === b;
+    } else {
+      return a.getAttribute("class") === b.getAttribute("class");
+    }
+  });
+}
+
+export default Rubiks;

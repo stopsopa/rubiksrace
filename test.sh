@@ -11,11 +11,13 @@ if [ "$1" = "--help" ]; then
 
 cat << EOF
 
+    Unit tests are executed by node itself (node:test), straight from *.test.ts files (no transpilation needed)
+
     /bin/bash $0 --help
-    /bin/bash $0 --watch                        ## this will run only changed test
-    /bin/bash $0 --watchAll                     ## this will run all test on every change
-    /bin/bash $0 [--watch|--watchAll] tests/... ## will run one test file or dir with tests 
-    /bin/bash $0 -t 'filter test'               ## this will run only tests matching the provided string
+    /bin/bash $0                                ## all tests: src/**/*.test.ts
+    /bin/bash $0 --watch                        ## run tests again on every change
+    /bin/bash $0 src/libs/compare.test.ts       ## will run one test file
+    /bin/bash $0 --test-name-pattern='equal'    ## this will run only tests matching the provided string
 
 EOF
 
@@ -23,28 +25,26 @@ EOF
 fi
 
 set -e
-set -x
 
-# --bail \
-# --detectOpenHandles \
-# --silent=false \
-# --verbose false \
-# --detectOpenHandles \
+export NODE_OPTIONS=""
 
-TEST="$(cat <<END
-node \
---experimental-vm-modules \
-node_modules/.bin/jest \
-$@ \
---runInBand \
---verbose
-END
-)";
+# if no file was given (only flags or nothing) then run all tests
+FILES="src/**/*.test.ts"
 
+for arg in "$@"; do
+  case "${arg}" in
+    -*) ;;
+    *) FILES="" ;;
+  esac
+done
+
+TEST="node --test $@ ${FILES}"
 
 { green "\n\n    executing tests:\n        $TEST\n\n"; } 2>&3
 
-$TEST
+set +e
+
+node --test "$@" ${FILES}
 
 STATUS=$?
 
