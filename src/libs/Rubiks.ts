@@ -25,6 +25,8 @@ import * as leaderboard from "./leaderboard.ts";
 
 import q from "./q.ts";
 
+import dragRotate from "./dragRotate.ts";
+
 import vanillaTabs from "../vendor/vanilla-tabs.ts";
 
 const th = thFactory("Rubiks.ts");
@@ -121,13 +123,14 @@ class Rubiks {
     <form method="dialog">
       <div class="opt">
         <!--
-          handle on the edge of the menu which is closer to the other player, its text is upside down on purpose:
-          it is written for the player sitting on the opposite side of the screen
+          hint on the edge of the menu which is closer to the other player, its text is upside down on purpose:
+          it is written for the player sitting on the opposite side of the screen.
+          Not a button: the menu is turned only by dragging (this strip or any empty area of the menu), see dragRotate.ts
         -->
-        <button type="button" class="rotate only-double" data-function="rotate">
+        <div class="rotate only-double">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L8 6l4 4V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z" /></svg>
           <span></span>
-        </button>
+        </div>
         <div data-vanilla-tabs>
           <div data-buttons>
             <button type="button" class="active">Players</button>
@@ -313,6 +316,19 @@ class Rubiks {
 
     this.modalOptions = new Modal(dialog);
 
+    // the menu is turned to the other player with a finger (only by dragging, there is no button for it):
+    // it follows the finger and snaps to the closer side
+    unmountEvents.push(
+      dragRotate(dialog, {
+        // only the menu (not the dialog presenting the winner) and only when there is somebody on the other side
+        enabled: () => !this.finished && !this.modeIsSingle(),
+        getAngle: () => (this.side === "player2" ? 180 : 0),
+        onSnap: (angle) => this.setSide(angle === 180 ? "player2" : "player1"),
+        // fields, buttons and tabs work as usual, dragging can start anywhere else
+        ignore: "input, select, textarea, label, a, button, [data-buttons], table",
+      }),
+    );
+
     // dialog presenting the winner can be left only with the "Shuffle" button, not with Esc
     {
       const cancel = (e: Event) => {
@@ -390,12 +406,6 @@ class Rubiks {
           this.modeSwitch(single);
 
           this.opt.stateSet("mode", single ? "one" : "two");
-
-          return;
-        }
-
-        if (target.closest(`button[data-function="rotate"]`)) {
-          this.setSide(this.side === "player1" ? "player2" : "player1");
 
           return;
         }
@@ -753,10 +763,10 @@ class Rubiks {
 
     q(this.parent, "dialog").dataset.side = side;
 
-    // text on the handle is addressed to the OTHER player (and drawn upside down, to be readable from there)
+    // text of the hint is addressed to the OTHER player (and drawn upside down, to be readable from there)
     const other: Player = side === "player1" ? "player2" : "player1";
 
-    q(this.parent, "dialog .rotate span").textContent = `${this.playerName(other)}: tap here to turn the menu to you`;
+    q(this.parent, "dialog .rotate span").textContent = `${this.playerName(other)}: drag to turn the menu to you`;
   }
 
   /**
