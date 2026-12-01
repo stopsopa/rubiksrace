@@ -194,9 +194,10 @@ class Matrix {
         }
       }
 
-      this.updateTopLeft();
-
+      // first the callback (sound of the move starts there), then the work with DOM: sound should not wait for anything
       this.onMove?.();
+
+      this.updateTopLeft();
     };
 
     // one event for mouse, finger and pen (needs "touch-action: none" in css, see .rubiks in Rubiks.css)

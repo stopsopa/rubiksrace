@@ -49,12 +49,18 @@ class SoundsSet<N extends string = string> {
 
   /**
    * @param volume - 0 (silence) to 1 (full volume of the file)
+   * @param pitch - 1 = as recorded, 2 = octave higher, 0.5 = octave lower (higher is also proportionally shorter)
    */
-  play(name: N, volume: number = 1) {
+  play(name: N, volume: number = 1, pitch: number = 1) {
     // copy of the element: the same sound can overlap itself (two players tapping at the same time)
     const audio = this.preload(name).cloneNode() as HTMLAudioElement;
 
     audio.volume = volume;
+
+    // without it the browser changes only the speed and keeps the pitch
+    audio.preservesPitch = false;
+
+    audio.playbackRate = pitch;
 
     // browser can refuse to play (no interaction with the page yet, muted tab...): not a reason to crash
     audio.play().catch(() => {});

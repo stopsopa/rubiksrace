@@ -50,6 +50,13 @@ const MOVE_SOUND = "soft" as "soft" | keyof typeof clickSounds | null;
 // 0 (silence) to 1 (full volume)
 const MOVE_VOLUME = 0.15;
 
+// each player hears own moves in a different pitch: 1 = original sound, higher number = higher sound
+// 1.5 is a musical fifth: clearly different, and the two sound good together when both players tap at once
+const MOVE_PITCH = {
+  player1: 1,
+  player2: 1.5,
+};
+
 type DialogBlock = "opt" | "win";
 
 const dialogBlocks: DialogBlock[] = ["opt", "win"];
@@ -222,7 +229,7 @@ class Rubiks {
     }
 
     this.mt = new Matrix("top", q(this.parent, ".top"), this.rows, false, () => {
-      this.moveSound();
+      this.moveSound("player2");
 
       this.checkPlayer2();
     });
@@ -230,7 +237,7 @@ class Rubiks {
     this.mm = new Matrix("mid", q(this.parent, ".mid"), this.rows - 2, true);
 
     this.mb = new Matrix("bot", q(this.parent, ".bot"), this.rows, false, () => {
-      this.moveSound();
+      this.moveSound("player1");
 
       this.checkPlayer1();
     });
@@ -327,18 +334,20 @@ class Rubiks {
     }
   }
 
-  moveSound() {
+  moveSound(player: keyof typeof MOVE_PITCH) {
     if (MOVE_SOUND === null) {
       return;
     }
 
+    const pitch = MOVE_PITCH[player];
+
     if (MOVE_SOUND === "soft") {
-      softTap(MOVE_VOLUME);
+      softTap(MOVE_VOLUME, pitch);
 
       return;
     }
 
-    this.soundAction.play(MOVE_SOUND, MOVE_VOLUME);
+    this.soundAction.play(MOVE_SOUND, MOVE_VOLUME, pitch);
   }
 
   /**
