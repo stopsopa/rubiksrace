@@ -7,3 +7,7 @@ node_modules
 /src/**/*.js
 /build/
 .DS_Store
+
+# links to other repositories made by "ai linkrepo" (they exist only on the machine where they were made,
+# __linked.json is what is committed, to recreate them: ai linkrepo restore __linked.json)
+/__linked/

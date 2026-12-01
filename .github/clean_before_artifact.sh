@@ -25,3 +25,6 @@ rm -rf var
 rm -rf .vscode
 rm -rf .env*
 rm -rf package.json
+# links to other repositories (ai linkrepo): they point to directories which don't exist here,
+# and the upload of the artifact (tar --dereference) fails on such a link
+rm -rf __linked
