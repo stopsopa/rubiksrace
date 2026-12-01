@@ -12,7 +12,7 @@
  *     dialog
  *
  * Each of .top, .mid, .bot contains:  div (centering) > div (square with tiles) > div.COLOR (tile)
- * Variables --box-(top|mid|bot)-(size|width|margin|offset) are set by Matrix.ts resize(),
+ * Variables --box-(top|mid|bot)-(size|width|margin) are set by Matrix.ts resize(),
  * sizes of the squares are calculated in Rubiks.ts layout()
  */
 .rubiks {
@@ -132,11 +132,17 @@
 .rubiks > div.mid > div > div > div,
 .rubiks > div.bot > div > div > div {
   position: absolute;
+  left: 0;
+  top: 0;
+  /* ---- performance: this is what keeps the moves smooth, whatever the tile looks like.
+     - place of the tile is set only with "transform: translate(x, y)" (inline, by Matrix.ts updateTopLeft()),
+       never with left / top: the browser doesn't have to lay out and draw anything again when a tile moves
+     - will-change puts every tile on its own layer: it is drawn once (with the ceramic look and dents below)
+       and then only that finished picture slides. Price: one picture per tile kept in the memory of the graphics card */
+  will-change: transform;
   /* how the tile moves to its new place: picked in the menu, variables are set by Rubiks.ts setAnimation(),
      the curves come from easings.ts */
-  transition:
-    left var(--tile-duration, 0.05s) var(--tile-easing, ease),
-    top var(--tile-duration, 0.05s) var(--tile-easing, ease);
+  transition: transform var(--tile-duration, 0.05s) var(--tile-easing, ease);
 
   /* ---- ceramic look: glazed tile with small imperfections, drawn above the colour of the tile (.RED, .GREEN ...).
      Layers from the top:
@@ -239,19 +245,16 @@
 .rubiks > div.top > div > div > div {
   height: var(--box-top-width);
   width: var(--box-top-width);
-  transform: translate(var(--box-top-offset), var(--box-top-offset));
   border-radius: var(--box-top-margin);
 }
 .rubiks > div.mid > div > div > div {
   height: var(--box-mid-width);
   width: var(--box-mid-width);
-  transform: translate(var(--box-mid-offset), var(--box-mid-offset));
   border-radius: var(--box-mid-margin);
 }
 .rubiks > div.bot > div > div > div {
   height: var(--box-bot-width);
   width: var(--box-bot-width);
-  transform: translate(var(--box-bot-offset), var(--box-bot-offset));
   border-radius: var(--box-bot-margin);
 }
 /* ---- decorations of the tiles turned off in the menu (Rubiks.ts setLook()): they are the expensive part of every move,

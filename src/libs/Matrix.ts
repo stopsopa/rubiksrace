@@ -81,8 +81,6 @@ class Matrix {
     const boxMargin = Math.floor(boxSpan * 0.1);
     this.boxMargin = boxMargin;
     this.element.style.setProperty(`--box-${this.name}-margin`, `${boxMargin}px`);
-    // tile is smaller than its cell by boxMargin, moving it by half of that centers it in the cell
-    this.element.style.setProperty(`--box-${this.name}-offset`, `${boxMargin / 2}px`);
 
     const boxWidth = boxSpan - boxMargin;
     this.boxWidth = boxWidth;
@@ -161,17 +159,25 @@ class Matrix {
     return this.m.map((row) => row.map((cell) => (cell === BLANK ? BLANK : cell.color)));
   }
 
+  /**
+   * Puts every tile in its cell.
+   *
+   * Only with "transform", never with left / top: moving a tile this way costs the browser almost nothing
+   * (nothing is laid out or drawn again, the finished picture of the tile just slides), see "performance" in Rubiks.css
+   */
   updateTopLeft() {
     const boxSpan = this.boxSpan;
 
     if (typeof boxSpan !== "number" || !Number.isInteger(boxSpan)) {
       return;
     }
+
+    // tile is smaller than its cell by boxMargin, moving it by half of that centers it in the cell
+    const offset = (this.boxMargin ?? 0) / 2;
+
     this.iterate((cell, row, col) => {
       if (cell !== BLANK) {
-        cell.element.style.top = `${row * boxSpan}px`;
-
-        cell.element.style.left = `${col * boxSpan}px`;
+        cell.element.style.transform = `translate(${col * boxSpan + offset}px, ${row * boxSpan + offset}px)`;
       }
       return true;
     });
