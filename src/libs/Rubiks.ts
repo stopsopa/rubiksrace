@@ -108,6 +108,23 @@ const SIZES = [5, 7, 9];
 
 const DEFAULT_SIZE = 5;
 
+// single player: where the pattern stands relative to the board, picked in the menu.
+// "auto" = above the board or on its left, whichever gives the bigger board (so on the left on a wide screen)
+const PATTERN_PLACES = {
+  auto: "Automatic (the biggest board)",
+  above: "Above the board",
+  left: "On the left of the board",
+  right: "On the right of the board",
+};
+
+type PatternPlace = keyof typeof PATTERN_PLACES;
+
+const DEFAULT_PATTERN_PLACE: PatternPlace = "auto";
+
+function isPatternPlace(value: unknown): value is PatternPlace {
+  return typeof value === "string" && Object.hasOwn(PATTERN_PLACES, value);
+}
+
 type Player = keyof typeof MOVE_PITCH;
 
 const players: Player[] = ["player1", "player2"];
@@ -140,6 +157,8 @@ class Rubiks {
   // how the tiles move to their new place: name of the function from easings.ts and key of DURATIONS
   easing: string = DEFAULT_EASING;
   duration: string = DEFAULT_DURATION;
+  // single player: where the pattern stands relative to the board, see PATTERN_PLACES
+  patternPlace: PatternPlace = DEFAULT_PATTERN_PLACE;
   // account of the player (only when opt.account is given): when ready the leaderboard shows what is kept there
   account: AccountState = { ready: false, loading: false };
   // style of the tiles picked in the menu: name of a directory in src/styles, and what was loaded from it
@@ -255,6 +274,14 @@ class Rubiks {
                 <select id="rubiks-size" class="size" name="size"></select>
                 <label for="rubiks-size">Size of the board</label>
                 <div class="helper-text">Changing it starts a new game.</div>
+              </div>
+              <div class="input-wrapper only-single">
+                <select id="rubiks-pattern" class="pattern" name="pattern"></select>
+                <label for="rubiks-pattern">Place of the pattern</label>
+                <div class="helper-text">
+                  On a wide screen the pattern stands next to the board, because the board is then bigger. Here you can
+                  put it back above the board, or move it to the other side.
+                </div>
               </div>
               <h2>Movement of the tiles</h2>
               <div class="input-wrapper">
@@ -429,6 +456,27 @@ class Rubiks {
         option.value = String(size);
 
         option.textContent = `${size} × ${size}${size === DEFAULT_SIZE ? " (classic)" : ""}`;
+
+        select.appendChild(option);
+      });
+    }
+
+    // single player: place of the pattern
+    {
+      const stored = this.opt.stateGet("pattern");
+
+      if (isPatternPlace(stored)) {
+        this.patternPlace = stored;
+      }
+
+      const select = q<HTMLSelectElement>(this.parent, `select.pattern`);
+
+      Object.entries(PATTERN_PLACES).forEach(([name, label]) => {
+        const option = document.createElement("option");
+
+        option.value = name;
+
+        option.textContent = label;
 
         select.appendChild(option);
       });
@@ -777,6 +825,19 @@ class Rubiks {
           this.init();
 
           this.renderLeaderboard();
+
+          return;
+        }
+
+        if (target.matches(`select.pattern`)) {
+          if (isPatternPlace(target.value)) {
+            this.patternPlace = target.value;
+
+            this.opt.stateSet("pattern", target.value);
+
+            // only moves the pattern, the game goes on
+            this.resizeEvent?.();
+          }
 
           return;
         }
@@ -1188,7 +1249,9 @@ class Rubiks {
   /**
    * Decides how big the boards and the pattern are, to fill the screen as much as possible:
    *   two players:   board, pattern, board   stacked one under another
-   *   single player: pattern, board   stacked, or one next to another on a wide screen (class "side-by-side")
+   *   single player: pattern, board   stacked, or one next to another (class "side-by-side", pattern on the left,
+   *                  with class "pattern-right" on the right): the player picks it in the menu (this.patternPlace),
+   *                  by default it is whichever gives the bigger board, so one next to another on a wide screen
    * Pattern sticks to the boards (only small gap), what is left of the height is split equally above and below.
    */
   layout() {
@@ -1212,7 +1275,7 @@ class Rubiks {
 
     let pattern: number;
 
-    // single player on a wide screen: pattern next to the board instead of above it, when it gives a bigger board
+    // single player: pattern next to the board instead of above it
     let sideBySide = false;
 
     if (single) {
@@ -1231,7 +1294,8 @@ class Rubiks {
 
       const rowBoard = Math.min(rowHeight, Math.floor(((width - gap) * 5) / 7));
 
-      if (rowBoard > board) {
+      // picked in the menu, "auto": next to the board when it gives a bigger board (wide screen)
+      if (this.patternPlace === "auto" ? rowBoard > board : this.patternPlace !== "above") {
         sideBySide = true;
 
         board = rowBoard;
@@ -1247,6 +1311,8 @@ class Rubiks {
     }
 
     this.parent.classList.toggle("side-by-side", sideBySide);
+
+    this.parent.classList.toggle("pattern-right", sideBySide && this.patternPlace === "right");
 
     // menu button lives in the top left corner (8px + 44px + 8px), in two players mode the board can reach there
     this.parent.classList.toggle("menu-aside", !single && (width - board) / 2 < 60);
@@ -1376,6 +1442,8 @@ class Rubiks {
     });
 
     q<HTMLSelectElement>(this.parent, `select.size`).value = String(this.rows);
+
+    q<HTMLSelectElement>(this.parent, `select.pattern`).value = this.patternPlace;
 
     q<HTMLSelectElement>(this.parent, `select.duration`).value = this.duration;
 
