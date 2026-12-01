@@ -58,8 +58,7 @@ export type RubiksOptions = {
 
 /**
  * State of the account, sent to the game in the event "rubiks:account" on window (detail of the CustomEvent).
- * The game sends back: "rubiks:result" (detail: Result, a game was won), "rubiks:clear" (leaderboard cleared)
- * and "rubiks:signout". Implementation used by the game: pages/rubiksrace/leaderboard.entry.tsx
+ * The game sends back: "rubiks:result" (detail: Result, a game was won) and "rubiks:signout". Implementation used by the game: pages/rubiksrace/leaderboard.entry.tsx
  */
 export type AccountState = {
   // true when signed in and the results are loaded
@@ -260,7 +259,6 @@ class Rubiks {
                 <div class="account-gate no-gcp-css"></div>
               </div>
               <div class="leaderboard"></div>
-              <button type="button" class="secondary" data-function="leaderboard-clear">Clear leaderboard</button>
             </div>
           </div>
         </div>
@@ -600,26 +598,6 @@ class Rubiks {
           window.dispatchEvent(new CustomEvent("rubiks:signout"));
 
           return;
-        }
-
-        if (target.matches(`dialog[data-function="options"] button[data-function="leaderboard-clear"]`)) {
-          if (
-            window.confirm(
-              this.account.ready
-                ? "Remove all results from the leaderboard? Also from your account, on all your devices."
-                : "Remove all results from the leaderboard?",
-            )
-          ) {
-            this.opt.stateSet("leaderboard", leaderboard.serialize([]));
-
-            if (this.account.ready) {
-              this.account.results = [];
-
-              window.dispatchEvent(new CustomEvent("rubiks:clear"));
-            }
-
-            this.renderLeaderboard();
-          }
         }
       };
       this.parent.addEventListener("click", event);
@@ -1005,8 +983,6 @@ class Rubiks {
         ]),
       "No games on this size of the board yet. Solve the pattern in single player mode to get here.",
     );
-
-    q<HTMLButtonElement>(this.parent, 'dialog [data-function="leaderboard-clear"]').disabled = results.length === 0;
   }
 
   /**

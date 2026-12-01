@@ -12,7 +12,6 @@
  *   this file -> game    "rubiks:account"   detail: AccountState    who is signed in and the results kept in the account
  *   game -> this file    "rubiks:signin"                            "Sign in" tapped again (mount() below sends it)
  *                        "rubiks:result"    detail: Result          a game was just won: store it in the account
- *                        "rubiks:clear"                             the player cleared the leaderboard
  *                        "rubiks:signout"                           the player tapped "Sign out"
  *
  * Results are stored under  users/<user>/rubiksrace/results/<generated id>  (see pages/databases/firebase/USAGE.md).
@@ -64,7 +63,7 @@ const emit = (detail: AccountState) =>
  * (also the window of google with the choice of the account), so it can't be mounted for everybody at the start of the game.
  */
 function Account({ local, onSignedOut }: { local: () => Result[]; onSignedOut: () => void }) {
-  const { ready, error, username, get, push, del, signIn, signOut } = useCustomState<LeaderboardState>({
+  const { ready, error, username, get, push, signIn, signOut } = useCustomState<LeaderboardState>({
     section: SECTION,
   });
 
@@ -150,14 +149,6 @@ function Account({ local, onSignedOut }: { local: () => Result[]; onSignedOut: (
       await push({ key: "results", data: result });
     };
 
-    const onClear = async () => {
-      results.current = [];
-
-      publish();
-
-      await del("results");
-    };
-
     const onSignOut = async () => {
       await signOut();
 
@@ -167,12 +158,10 @@ function Account({ local, onSignedOut }: { local: () => Result[]; onSignedOut: (
     };
 
     window.addEventListener("rubiks:result", onResult);
-    window.addEventListener("rubiks:clear", onClear);
     window.addEventListener("rubiks:signout", onSignOut);
 
     return () => {
       window.removeEventListener("rubiks:result", onResult);
-      window.removeEventListener("rubiks:clear", onClear);
       window.removeEventListener("rubiks:signout", onSignOut);
     };
   }, [ready, publish]);
