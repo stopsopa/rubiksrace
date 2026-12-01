@@ -1,76 +1,45 @@
 
 #
-# this test executing in order:
-#   * unit tests
-# 
-# If any of above actions will faile this script will exit with non zero exit code
+# Everything which has to pass before a push, in one command: full build and then all unit tests.
+# The same two steps are executed in github actions (.github/workflows/pipeline.yml).
 #
-# General purpose of this script is to have single script that once executed locally will
-# prepare prod server and run all tests against it.
-#   For example to make sure that git commit that you are about to push have not introduced regression
+# If any of the steps fails this script exits with non zero exit code.
+#
+# Usage (from any directory):
+#
+#   /bin/bash testall.sh        (or: xx testall)
 #
 
-_SHELL="$(ps "${$}" | grep "${$} " | grep -v grep | sed -rn "s/.*[-\/]+(bash|z?sh) .*/\1/p")"; # bash || sh || zsh
+_SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
+_SHELL="$(basename ${_SHELL//-/})"
 case ${_SHELL} in
   zsh)
-    _DIR="$( cd "$( dirname "${(%):-%N}" )" && pwd -P )"
-    _0="$( basename "${(%):-%N}" )"
-    _SCRIPT="${(%):-%N}"
-    _BINARY="/bin/zsh"
-    _PWD="$(pwd)"
+    _DIR="$( cd "$( dirname "${(%):-%x}" )" && pwd -P )"
     ;;
   sh)
+    # be carefull this will not work when sourcing this file in sh shell
+    # will though work when called /bin/sh my_script.sh from any shell
     _DIR="$( cd "$( dirname "${0}" )" && pwd -P )"
-    _0="$( basename "${0}" )"
-    _SCRIPT="${0}"
-    _BINARY="/bin/sh"
-    _PWD="$(pwd)"
     ;;
   *)
     _DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
-    _0="$( basename "${BASH_SOURCE[0]}" )"
-    _SCRIPT="${BASH_SOURCE[0]}"
-    _BINARY="/bin/bash"
-    _PWD="$(pwd)"
     ;;
 esac
 
 cd "${_DIR}"
 
-ROOT="${_DIR}"
-
-export NODE_OPTIONS="" 
-
-if [ ! -f ".env" ]; then
-  
-  echo "${0} error: file .env doesn't exist"
-
-  exit 1
-fi
-
-source ".env"
-
-if [ ! -f ".env.sh" ]; then
-  
-  echo "${0} error: file .env doesn't exist"
-
-  exit 1
-fi
-
-source ".env.sh"
+export NODE_OPTIONS=""
 
 set -e
-set -x
 
 /bin/bash build.sh
 
-cat <<EE
+pnpm run typecheck
 
-    INTEGRATION TESTS:
+cat <<EEE
 
-EE
+    UNIT TESTS:
+
+EEE
 
 /bin/bash test.sh
-
-
-

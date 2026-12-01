@@ -141,7 +141,7 @@ set -e
 export NODE_OPTIONS=""
 /bin/bash testall.sh	        
 `,
-      description: `builds (preprocessor + vendor + transpilation) and runs all unit tests  [testall.sh]`,
+      description: `everything which has to pass before a push: build, typecheck and all unit tests  [testall.sh]`,
       confirm: false,
     },
     [`preprocessor`]: {
