@@ -220,8 +220,77 @@
 .rubiks dialog::backdrop {
   background-color: rgb(0 0 0 / 0.55);
 }
-.rubiks dialog.rubiks-race-canvas-180 {
+/* ---- turning the dialog to one of the players (Rubiks.ts setSide()):
+   player1 sits at the bottom of the screen, player2 at the top and sees everything upside down */
+
+.rubiks dialog {
+  transition: transform 0.4s ease;
+}
+.rubiks dialog[data-side="player2"] {
   transform: rotate(180deg);
+}
+/* the menu shows only the fields (name, sound) of the player it is turned to */
+.rubiks dialog[data-side="player1"] .for-player2,
+.rubiks dialog[data-side="player2"] .for-player1 {
+  display: none;
+}
+/* handle which turns the menu: on the edge closer to the other player and upside down, so it is readable from there */
+.rubiks dialog .rotate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 14px 0;
+  padding: 10px 12px;
+  transform: rotate(180deg);
+  border: 1px dashed #9aa0a6;
+  border-radius: 8px;
+  background-color: #f1f3f4;
+  color: var(--gcp-css-text, #3c4043);
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.rubiks dialog .rotate:hover {
+  background-color: #e8eaed;
+}
+.rubiks dialog .rotate:focus-visible {
+  outline: 2px solid var(--gcp-css-primary, #1a73e8);
+  outline-offset: 2px;
+}
+.rubiks dialog .rotate svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: var(--gcp-css-primary, #1a73e8);
+}
+/* the arrow turns a bit back and forth every few seconds: a hint that the menu can be turned */
+@keyframes rubiks-rotate-hint {
+  0%,
+  70%,
+  100% {
+    transform: rotate(0deg);
+  }
+  78% {
+    transform: rotate(-70deg);
+  }
+  90% {
+    transform: rotate(25deg);
+  }
+}
+.rubiks dialog[open] .rotate svg {
+  animation: rubiks-rotate-hint 3.5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rubiks dialog {
+    transition: none;
+  }
+  .rubiks dialog[open] .rotate svg {
+    animation: none;
+  }
 }
 .rubiks dialog h2 {
   margin-top: 0;

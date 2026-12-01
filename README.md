@@ -47,6 +47,9 @@ Burger button opens the menu with three tabs:
 - **Settings** - size of the board (5 × 5 classic, 7 × 7, 9 × 9; the pattern is always 2 smaller), sound of the move, each player picks own one (or "No sound"). List of sounds: [src/libs/moveSounds.ts](src/libs/moveSounds.ts)
 - **Leaderboard** - wins of each player in two players games and the best times of single player games (separately for each size of the board)
 
+In two players mode the menu can be turned: the strip at its top (written upside down, for the player on the other side of the screen)
+rotates the menu by 180 degrees. The menu shows the name and the sound of the player it is turned to, so each player sets own things.
+
 Everything is kept only in the browser (`localStorage`, keys starting with `rubiks_race_`), nothing is sent anywhere,
 so the leaderboard is separate for each device and browser. Logic of the leaderboard: [src/libs/leaderboard.ts](src/libs/leaderboard.ts)
 

@@ -83,6 +83,9 @@ class Rubiks {
   resizeEvent?: () => void;
   unmountResize?: () => void;
   unmountEvents?: (() => void)[];
+  // which player the menu / win dialog is turned to: player1 sits at the bottom (dialog as usual),
+  // player2 at the top (dialog rotated by 180 degrees). The menu shows the name and the sound of that player
+  side: Player = "player1";
   // true from the moment somebody won until the next shuffle: nobody can win (again) in a finished round
   finished: boolean = false;
 
@@ -117,6 +120,14 @@ class Rubiks {
     -->
     <form method="dialog">
       <div class="opt">
+        <!--
+          handle on the edge of the menu which is closer to the other player, its text is upside down on purpose:
+          it is written for the player sitting on the opposite side of the screen
+        -->
+        <button type="button" class="rotate only-double" data-function="rotate">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L8 6l4 4V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z" /></svg>
+          <span></span>
+        </button>
         <div data-vanilla-tabs>
           <div data-buttons>
             <button type="button" class="active">Players</button>
@@ -134,15 +145,16 @@ class Rubiks {
                 <label for="rubiks-mode-double">Two players</label>
                 <div class="helper-text">Sitting on the opposite sides of the screen.</div>
               </div>
+              <!-- only fields of the player the menu is turned to are visible, see .for-player1 / .for-player2 in Rubiks.css -->
               <div class="only-double">
-                <h2>Names</h2>
-                <div class="input-wrapper">
+                <h2>Your name</h2>
+                <div class="input-wrapper for-player1">
                   <input type="text" id="rubiks-player1" class="name" name="player1" placeholder=" " autocomplete="off" />
-                  <label for="rubiks-player1">Player 1 (bottom)</label>
+                  <label for="rubiks-player1">Player 1</label>
                 </div>
-                <div class="input-wrapper">
+                <div class="input-wrapper for-player2">
                   <input type="text" id="rubiks-player2" class="name" name="player2" placeholder=" " autocomplete="off" />
-                  <label for="rubiks-player2">Player 2 (top)</label>
+                  <label for="rubiks-player2">Player 2</label>
                 </div>
               </div>
             </div>
@@ -153,15 +165,15 @@ class Rubiks {
                 <label for="rubiks-size">Size of the board</label>
                 <div class="helper-text">Changing it starts a new game.</div>
               </div>
-              <h2>Sound of the move</h2>
-              <p>Each player picks own sound, or "No sound" to turn it off. Picking a sound plays it.</p>
-              <div class="input-wrapper">
+              <h2>Sound of your moves</h2>
+              <p>Picking a sound plays it, "No sound" turns it off.</p>
+              <div class="input-wrapper for-player1">
                 <select id="rubiks-sound-player1" class="sound" name="player1"></select>
-                <label for="rubiks-sound-player1">Player 1 (bottom)</label>
+                <label for="rubiks-sound-player1">Sound of player 1</label>
               </div>
-              <div class="input-wrapper only-double">
+              <div class="input-wrapper for-player2">
                 <select id="rubiks-sound-player2" class="sound" name="player2"></select>
-                <label for="rubiks-sound-player2">Player 2 (top)</label>
+                <label for="rubiks-sound-player2">Sound of player 2</label>
                 <div class="helper-text">Always a bit higher than the sound of player 1.</div>
               </div>
             </div>
@@ -382,6 +394,12 @@ class Rubiks {
           return;
         }
 
+        if (target.closest(`button[data-function="rotate"]`)) {
+          this.setSide(this.side === "player1" ? "player2" : "player1");
+
+          return;
+        }
+
         // closest(): click lands on the svg icon inside the button
         if (target.closest(`button[data-function="options"]`)) {
           this.optionsOpen("opt");
@@ -428,6 +446,9 @@ class Rubiks {
             this[prop] = target.value;
 
             this.opt.stateSet(prop, target.value);
+
+            // name of the player is used on the handle which rotates the menu
+            this.setSide(this.side);
           }
         }
       };
@@ -653,7 +674,7 @@ class Rubiks {
     if (isSolved(this.mm, this.mb) || force) {
       this.finished = true;
 
-      this.optionsOpen("win");
+      this.optionsOpen("win", "player1");
 
       this.confetti.up();
 
@@ -680,9 +701,8 @@ class Rubiks {
     if (isSolved(this.mm, this.mt) || force) {
       this.finished = true;
 
-      this.optionsOpen("win");
-
-      q(this.parent, "dialog").classList.add("rubiks-race-canvas-180");
+      // turned to the winner
+      this.optionsOpen("win", "player2");
 
       this.confetti.down();
 
@@ -719,8 +739,31 @@ class Rubiks {
     q(this.parent, 'dialog [data-function="close"]').style.display = block === "opt" ? "" : "none";
   }
 
-  optionsOpen(block: DialogBlock) {
-    q(this.parent, "dialog").classList.remove("rubiks-race-canvas-180");
+  /**
+   * Turns the dialog to given player: player1 sits at the bottom of the screen, player2 at the top (rotated by 180 degrees).
+   * The menu shows then only the name and the sound of that player.
+   */
+  setSide(side: Player) {
+    // there is nobody on the other side in single player mode
+    if (this.modeIsSingle()) {
+      side = "player1";
+    }
+
+    this.side = side;
+
+    q(this.parent, "dialog").dataset.side = side;
+
+    // text on the handle is addressed to the OTHER player (and drawn upside down, to be readable from there)
+    const other: Player = side === "player1" ? "player2" : "player1";
+
+    q(this.parent, "dialog .rotate span").textContent = `${this.playerName(other)}: tap here to turn the menu to you`;
+  }
+
+  /**
+   * @param side - which player the dialog should be turned to
+   */
+  optionsOpen(block: DialogBlock, side: Player = "player1") {
+    this.setSide(side);
 
     this.showDialogBlock(block);
 
@@ -781,6 +824,9 @@ class Rubiks {
 
   modeSwitch(single: boolean = true) {
     this.parent.classList[single ? "add" : "remove"]("single");
+
+    // back to the bottom side when the second player disappears
+    this.setSide(this.side);
 
     this.resizeEvent?.();
   }
