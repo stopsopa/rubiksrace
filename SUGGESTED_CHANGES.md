@@ -19,63 +19,6 @@ Later: padding at the bottom edge, menu button (burger) instead of the cog, opti
 
 ## 1. The game
 
-### 1.2 🔴 After the win the game is not finished: dialog can be closed with Esc and the loser can keep playing
-
-**Where:** `src/libs/Rubiks.ts` `checkPlayer1()` / `checkPlayer2()`, `src/libs/Modal.ts`.
-
-**Problem:** the "win" dialog hides the `close` button, but native `<dialog>` still closes on `Esc` (keyboard, also bluetooth keyboard of iPad).
-After that both boards are still active: the winner's every next move which keeps the pattern announces the win again
-(confetti + sound + new giphy request each time), and the second player can "win" too.
-
-**Solution:** keep the state of the round and block `Esc` for the win dialog.
-
-```ts
-// Rubiks.ts - new field
-finished: boolean = false;
-
-// init(): new round
-this.finished = false;
-
-// checkPlayer1() and checkPlayer2(), first line
-if (this.finished) {
-  return;
-}
-// ... and inside the "if (compareElements(...) || force) {"
-this.finished = true;
-```
-
-```ts
-// Rubiks.ts init(), next to other listeners: Esc can't close the dialog when it presents the winner
-const dialog = q<HTMLDialogElement>(this.parent, `dialog[data-function="options"]`);
-const cancel = (e: Event) => {
-  if (this.finished) {
-    e.preventDefault();
-  }
-};
-dialog.addEventListener("cancel", cancel);
-unmountEvents.push(() => dialog.removeEventListener("cancel", cancel));
-```
-
-Additionally `Matrix.ts` could ignore clicks when the round is finished: pass a `() => boolean` "is locked" callback to `Matrix`
-and `return` at the top of the event handler in `mountEvents()`.
-
-### 1.3 🔴 Names of the players are inserted as html
-
-**Where:** `src/libs/Rubiks.ts`: `text.innerHTML = \`${this.player1} win\``, the same for `player2`.
-
-**Problem:** name comes from the input and from `localStorage`, and lands in `innerHTML`. Name `<img src=x onerror=alert(1)>` executes.
-It is "only" self-XSS (nobody else can set your name), but it is free to fix. Also an empty name gives the message `" win"`.
-
-**Solution:**
-
-```ts
-text.textContent = `${this.player1 || "Player 1"} wins`;
-// ...
-text.textContent = `${this.player2 || "Player 2"} wins`;
-// and for single mode
-text.textContent = "You win";
-```
-
 ### 1.4 🟠 Failing giphy leaves an empty "you win" dialog and an unhandled rejection
 
 **Where:** `src/rubiks-mount.entry.ts` `getImage()`, `src/libs/Rubiks.ts` `optionsOpen()` (`this.opt.getImage(...)` is not awaited, no catch).
@@ -304,7 +247,7 @@ Small things, each is a one line deletion:
 | `src/rubiks-mount.entry.ts` | `console.log("window.instance", ...)` on every start | delete |
 | `build/preprocessed.js` (template in `libs/preprocessor.js`) | `log("const env = window.env")` on every start, `window.log` global | delete both from the template |
 | `src/libs/log.ts` | `try/catch` around creating an arrow function can never catch anything | `export default (...args: unknown[]) => console.log("rubiks.js log", ...args);` |
-| `SUGGESTED_CHANGES.md` | points 1.1 (keys `1` / `2` only with `?debug`) and 1.9 (tiles not centred) are implemented, numbers are skipped | nothing |
+| `SUGGESTED_CHANGES.md` | points 1.1 (keys `1` / `2` only with `?debug`), 1.2 (round is finished after the win, Esc does not close the win dialog), 1.3 (names of the players as text, not html) and 1.9 (tiles not centred) are implemented, numbers are skipped | nothing |
 | `src/libs/resizeEvent.ts` | the callback is executed twice (`requestAnimationFrame` × 2), `window resize` and `document scroll` listeners duplicate `ResizeObserver` | leave only `ResizeObserver` and one `requestAnimationFrame` |
 | `src/game.html` | `.parent { display: fixed; }` is not valid css (ignored by the browser), `<title>Document</title>` | `position: fixed; inset: 0;` and `<title>Rubik's Race</title>` |
 | `src/index.html` | `<script src="/js/github.js">`: file is not in this repository, 404 locally (exists only on stopsopa.github.io) | accept or use the absolute url `https://stopsopa.github.io/js/github.js` |

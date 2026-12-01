@@ -48,6 +48,8 @@ class Rubiks {
   resizeEvent?: () => void;
   unmountResize?: () => void;
   unmountEvents?: (() => void)[];
+  // true from the moment somebody won until the next shuffle: nobody can win (again) in a finished round
+  finished: boolean = false;
 
   constructor(parent: HTMLElement, opt?: Partial<RubiksOptions>) {
     this.opt = {
@@ -170,9 +172,35 @@ class Rubiks {
 
     this.unmountEvents = unmountEvents;
 
+    // new round
+    this.finished = false;
+
     this.parent.classList.add("rubiks");
 
-    this.modalOptions = new Modal(q<HTMLDialogElement>(this.parent, `dialog[data-function="options"]`));
+    const dialog = q<HTMLDialogElement>(this.parent, `dialog[data-function="options"]`);
+
+    this.modalOptions = new Modal(dialog);
+
+    // dialog presenting the winner can be left only with the "Shuffle" button, not with Esc
+    {
+      const cancel = (e: Event) => {
+        if (this.finished) {
+          e.preventDefault();
+        }
+      };
+      // browsers let the second Esc in a row through (cancel event is then not cancelable): open it again
+      const close = () => {
+        if (this.finished) {
+          dialog.showModal();
+        }
+      };
+      dialog.addEventListener("cancel", cancel);
+      dialog.addEventListener("close", close);
+      unmountEvents.push(() => {
+        dialog.removeEventListener("cancel", cancel);
+        dialog.removeEventListener("close", close);
+      });
+    }
 
     this.mt = new Matrix("top", q(this.parent, ".top"), this.rows, false, () => this.checkPlayer2());
 
@@ -314,7 +342,13 @@ class Rubiks {
   }
 
   checkPlayer1(force: boolean = false) {
+    if (this.finished) {
+      return;
+    }
+
     if (compareElements(this.mm.m, this.mb.m) || force) {
+      this.finished = true;
+
       this.optionsOpen("win");
 
       this.confetti.up();
@@ -323,16 +357,23 @@ class Rubiks {
 
       const text = q(this.parent, '[data-function="options"] .win .text');
 
+      // textContent, not innerHTML: name is typed by the user
       if (this.modeIsSingle()) {
-        text.innerHTML = "You win";
+        text.textContent = "You win";
       } else {
-        text.innerHTML = `${this.player1} win`;
+        text.textContent = `${this.player1 || "Player 1"} wins`;
       }
     }
   }
 
   checkPlayer2(force: boolean = false) {
+    if (this.finished) {
+      return;
+    }
+
     if (compareElements(this.mm.m, this.mt.m) || force) {
+      this.finished = true;
+
       this.optionsOpen("win");
 
       q(this.parent, "dialog").classList.add("rubiks-race-canvas-180");
@@ -343,7 +384,7 @@ class Rubiks {
 
       const text = q(this.parent, '[data-function="options"] .win .text');
 
-      text.innerHTML = `${this.player2} win`;
+      text.textContent = `${this.player2 || "Player 2"} wins`;
     }
   }
 
