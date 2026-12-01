@@ -43,7 +43,13 @@ class Matrix {
 
     this.element = element;
 
-    this.parent = element.children[0].children[0] as HTMLElement;
+    const parent = element.querySelector<HTMLElement>(":scope > div > div");
+
+    if (!parent) {
+      throw this.th("provided element doesn't contain the structure: div > div");
+    }
+
+    this.parent = parent;
 
     this.rows = rows;
 
@@ -86,10 +92,9 @@ class Matrix {
   }
 
   iterate(action: (cell: Cell, row: number, col: number) => boolean) {
-    for (let r = 0, rl = this.m.length; r < rl; r += 1) {
-      const row = this.m[r];
-      for (let c = 0, cl = row.length; c < cl; c += 1) {
-        const result = action(row[c], r, c);
+    for (const [r, row] of this.m.entries()) {
+      for (const [c, cell] of row.entries()) {
+        const result = action(cell, r, c);
         if (!result) {
           // break iterate if false returned
           return;
@@ -121,21 +126,22 @@ class Matrix {
         element.style.setProperty("--tile-y", `${Math.floor(Math.random() * 100)}%`);
         element.style.setProperty("--tile-shade", (Math.random() * 0.07).toFixed(3));
 
-        // dents: 0 - 3 tiny shallow chips in the edges, each in a random place of a random edge
-        const dents = Math.floor(Math.random() * 4);
+        // dents: 2 - 5 tiny shallow chips in the edges, each in a random place of a random edge
+        // (5 is the number of layers of the mask in Rubiks.css)
+        const dents = 2 + Math.floor(Math.random() * 4);
 
         for (let i = 1; i <= dents; i += 1) {
           // not too close to the corners, they are rounded
-          const along = `${(18 + Math.random() * 64).toFixed(1)}%`;
+          const along = `${(16 + Math.random() * 68).toFixed(1)}%`;
 
           const edge = Math.random() < 0.5 ? "0%" : "100%";
 
           const horizontal = Math.random() < 0.5;
 
-          // percent of the tile: longer along the edge (2 - 4.5), very shallow into the tile (0.5 - 1)
-          const long = `${(2 + Math.random() * 2.5).toFixed(2)}%`;
+          // percent of the tile: longer along the edge (2.5 - 6), shallow into the tile (1 - 2.2)
+          const long = `${(2.5 + Math.random() * 3.5).toFixed(2)}%`;
 
-          const deep = `${(0.5 + Math.random() * 0.5).toFixed(2)}%`;
+          const deep = `${(1 + Math.random() * 1.2).toFixed(2)}%`;
 
           element.style.setProperty(`--dent-${i}-x`, horizontal ? along : edge);
           element.style.setProperty(`--dent-${i}-y`, horizontal ? edge : along);

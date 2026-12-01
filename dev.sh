@@ -53,7 +53,7 @@ _kill;
 
 trap _kill EXIT;
 
-node libs/preprocessor.js
+pnpm run preprocessor
 
 pnpm run vendor
 

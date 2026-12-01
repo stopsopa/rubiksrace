@@ -2,11 +2,10 @@ import rubiks from "./libs/mounter.ts";
 
 import giphyRandom from "./libs/giphyRandom.ts";
 
-const GIPHY_API_KEY = env("GIPHY_API_KEY");
+import { getTrimmedThrow } from "./vendor/envprocessor.js";
 
-if (!GIPHY_API_KEY) {
-  throw new Error(`rubiks-mount.entry.ts error: GIPHY_API_KEY not defined`);
-}
+// env vars exposed to the browser: build/preprocessed.js loaded in html before this file, see "envprocessor" in README.md
+const GIPHY_API_KEY = getTrimmedThrow("GIPHY_API_KEY");
 
 // image from the repository, used when giphy is not available (no network, limit of the api key exceeded...)
 const FALLBACK = new URL("./img/youwin.jpg", import.meta.url).href;
@@ -15,7 +14,7 @@ const FALLBACK = new URL("./img/youwin.jpg", import.meta.url).href;
 let next: Promise<string> | undefined;
 
 function preload() {
-  next = giphyRandom(GIPHY_API_KEY!, "you win meme")
+  next = giphyRandom(GIPHY_API_KEY, "you win meme")
     .then((url) => {
       new Image().src = url; // warm up the browser cache
 

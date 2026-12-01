@@ -44,7 +44,7 @@ describe("compare", () => {
     const b = getMatrix();
     const s = getMatrixSmall();
 
-    s[3][3] = 77;
+    s[3]![3] = 77;
 
     assert.equal(compare(s, b, eq), false);
   });
@@ -56,7 +56,7 @@ describe("compare", () => {
         const b = getMatrix();
         const s = getMatrixSmall();
 
-        s[row][col] = 77;
+        s[row]![col] = 77;
 
         assert.equal(compare(s, b, eq), false, `difference in row ${row} col ${col} not detected`);
       }

@@ -62,7 +62,7 @@ if [ ! -d "node_modules" ]; then
 fi
 
 # build/preprocessed.js - env vars exposed to the browser
-node libs/preprocessor.js
+pnpm run preprocessor
 
 # src/vendor/canvas-confetti.js - copy of the library from node_modules, to import it in the browser without bundler
 pnpm run vendor

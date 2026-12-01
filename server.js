@@ -1,101 +1,180 @@
-import path from "path";
+/**
+ * Static server for local development, no dependencies (only node itself).
+ * Serves the whole directory of the project, the same way as GitHub Pages do in production.
+ *
+ *   node server.js
+ *
+ * Port is taken from NODE_API_PORT defined in .env (env var with the same name set in the shell wins:
+ *   NODE_API_PORT=4300 node server.js)
+ *
+ * - nothing is cached by the browser: after a change of a file a simple reload is enough
+ * - directory with index.html shows it, directory without it shows the list of its files
+ * - /ping answers "ok" (to check if the server is alive)
+ */
+import http from "node:http";
 
-import fs from "fs";
+import fs from "node:fs";
 
-import express from "express";
-
-import * as dotenv from "dotenv"; // see https://github.com/motdotla/dotenv#how-do-i-use-dotenv-with-import
-
-import serveIndex from "serve-index";
-
-import { fileURLToPath } from "url";
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import path from "node:path";
 
 const log = console.log;
 
-function check(val, name) {
-  if (typeof val !== "string") {
-    throw new Error(`${name} is not a string`);
-  }
+const envfile = path.resolve(".", ".env");
 
-  if (!val.trim()) {
-    throw new Error(`${name} is an empty string`);
-  }
+if (!fs.existsSync(envfile)) {
+  throw new Error(`server.js error: file >${envfile}< doesn't exist`);
 }
 
-const env = path.resolve(".", ".env");
+// variables already defined in the environment are not overridden
+process.loadEnvFile(envfile);
 
-if (!fs.existsSync(env)) {
-  throw new Error(`File ${env} doesn't exist`);
+const port = process.env.NODE_API_PORT;
+
+if (typeof port !== "string" || !/^\d+$/.test(port.trim())) {
+  throw new Error(`server.js error: NODE_API_PORT=>${port}< is not a number`);
 }
-
-dotenv.config({
-  path: env,
-});
-
-check(process.env.NODE_API_PORT, "NODE_API_PORT");
 
 const host = "0.0.0.0";
 
-const web = path.resolve(__dirname);
+const web = import.meta.dirname;
 
-const app = express();
+const types = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".ts": "text/plain; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".md": "text/plain; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".gif": "image/gif",
+  ".bmp": "image/bmp",
+  ".ico": "image/x-icon",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+};
 
-app.all("/ping", (req, res) => {
-  res.end("ok");
-});
+const escape = (text) =>
+  text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-app.use((req, res, next) => {
+function send(res, status, body, headers = {}) {
+  res.writeHead(status, {
+    "Content-Type": "text/plain; charset=utf-8",
+    "Cache-Control": "no-store",
+    ...headers,
+  });
+
+  res.end(body);
+}
+
+function listing(res, pathname, directory) {
+  const entries = fs
+    .readdirSync(directory, { withFileTypes: true })
+    .filter((entry) => !entry.name.startsWith("."))
+    .sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name))
+    .map((entry) => {
+      const name = entry.name + (entry.isDirectory() ? "/" : "");
+
+      return `<li><a href="${escape(encodeURIComponent(entry.name))}${entry.isDirectory() ? "/" : ""}">${escape(name)}</a></li>`;
+    });
+
+  const up = pathname === "/" ? "" : `<li><a href="../">../</a></li>`;
+
+  send(
+    res,
+    200,
+    `<!doctype html><meta charset="utf-8"><title>${escape(pathname)}</title><h1>${escape(pathname)}</h1><ul>${up}${entries.join("")}</ul>`,
+    { "Content-Type": "text/html; charset=utf-8" },
+  );
+}
+
+const server = http.createServer((req, res) => {
+  let pathname;
+
+  try {
+    pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+  } catch (e) {
+    return send(res, 400, "bad request");
+  }
+
+  if (pathname === "/ping") {
+    return send(res, 200, "ok");
+  }
+
   log(`${req.method} ${req.url}`);
 
-  next();
-});
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    return send(res, 405, "method not allowed");
+  }
 
-app.use(
-  express.static(web, {
-    // http://expressjs.com/en/resources/middleware/serve-static.html
-    // maxAge: 60 * 60 * 24 * 1000 // in milliseconds
-    // maxAge: "356 days", // in milliseconds max-age=30758400
-    cacheControl: false,
-    etag: false,
-    immutable: true,
-    lastModified: false,
-    maxAge: false,
-    setHeaders: (res, path, stat) => {
-      // res.setHeader("Last-Modified", stat.mtime.toUTCString());
+  const file = path.join(web, path.normalize(pathname));
 
-      // res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
-      // res.setHeader("Pragma", "no-cache");
-      // res.setHeader("Expires", "0");
+  // never outside of the directory of the project
+  if (file !== web && !file.startsWith(web + path.sep)) {
+    return send(res, 403, "forbidden");
+  }
 
-      if (/\.bmp$/i.test(path)) {
-        // for some reason by default express.static sets here Content-Type: image/x-ms-bmp
+  fs.stat(file, (error, stat) => {
+    if (error) {
+      return send(res, 404, "not found");
+    }
 
-        res.setHeader("Content-type", "image/bmp");
+    if (stat.isDirectory()) {
+      // relative links on the page work only when the url of a directory ends with /
+      if (!pathname.endsWith("/")) {
+        return send(res, 301, "", { Location: `${pathname}/` });
       }
 
-      // https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control
-      // res.setHeader('Cache-Control', 'public, no-cache, max-age=30758400')
-      // res.setHeader('Cache-Control', 'public, only-if-cached')
-    },
-    // fallthrough: (req, res, next) => {
-    //   const ifModifiedSince = req.get("If-Modified-Since");
-    //   if (ifModifiedSince && ifModifiedSince === res.get("Last-Modified")) {
-    //     res.sendStatus(304);
-    //   } else {
-    //     next();
-    //   }
-    // },
-  }),
-  serveIndex(web, { icons: true })
-);
+      const index = path.join(file, "index.html");
 
-app.listen(process.env.NODE_API_PORT, host, () => {
+      if (fs.existsSync(index)) {
+        return stream(index);
+      }
+
+      return listing(res, pathname, file);
+    }
+
+    stream(file, stat.size);
+  });
+
+  function stream(target, size) {
+    const headers = {
+      "Content-Type": types[path.extname(target).toLowerCase()] || "application/octet-stream",
+      "Cache-Control": "no-store",
+    };
+
+    if (typeof size === "number") {
+      headers["Content-Length"] = size;
+    }
+
+    res.writeHead(200, headers);
+
+    if (req.method === "HEAD") {
+      return res.end();
+    }
+
+    fs.createReadStream(target)
+      .on("error", () => res.destroy())
+      .pipe(res);
+  }
+});
+
+server.on("error", (e) => {
+  // the most common reason: the port is taken by another instance of this server
+  log(`server.js error: ${e.message}`);
+
+  process.exit(1);
+});
+
+server.listen(Number(port), host, () => {
   log(`
   
  🌎  Server is running 
-        http://${host}:${process.env.NODE_API_PORT}/src/game.html
+        http://localhost:${port}/src/game.html
  
 `);
 });

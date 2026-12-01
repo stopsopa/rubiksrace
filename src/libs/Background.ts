@@ -67,7 +67,8 @@ type Brick = {
 
 const random = (min: number, max: number) => min + Math.random() * (max - min);
 
-const pick = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
+// (the index is always inside of the list)
+const pick = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)] as T;
 
 export default class Background {
   canvas: HTMLCanvasElement;
@@ -270,9 +271,7 @@ export default class Background {
   }
 
   step(seconds: number) {
-    for (let i = 0; i < this.bricks.length; i += 1) {
-      const brick = this.bricks[i];
-
+    for (const [i, brick] of this.bricks.entries()) {
       brick.y += brick.speed * seconds;
 
       brick.angle += brick.spin * seconds;
@@ -319,7 +318,7 @@ export default class Background {
 
         const y = top + r * brick.tile + gap / 2;
 
-        ctx.fillStyle = brick.colors[i];
+        ctx.fillStyle = brick.colors[i] ?? "#ffffff";
 
         ctx.beginPath();
         ctx.moveTo(x + radius, y);

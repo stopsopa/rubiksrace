@@ -21,6 +21,8 @@ import {
   type MoveSoundName,
 } from "./moveSounds.ts";
 
+import easings, { toCss } from "./easings.ts";
+
 import * as leaderboard from "./leaderboard.ts";
 
 import q from "./q.ts";
@@ -52,6 +54,21 @@ const MOVE_PITCH = {
   player1: 1,
   player2: 1.5,
 };
+
+// how the tiles move to their new place after a tap: the curve (one of easings.ts) and how long it takes.
+// Both are picked in the menu
+const DEFAULT_EASING = "easeOutCubic";
+
+const DURATIONS: Record<string, { label: string; seconds: number }> = {
+  instant: { label: "Instant (no animation)", seconds: 0 },
+  veryfast: { label: "Very fast", seconds: 0.06 },
+  fast: { label: "Fast", seconds: 0.15 },
+  normal: { label: "Normal", seconds: 0.3 },
+  slow: { label: "Slow", seconds: 0.5 },
+  veryslow: { label: "Very slow", seconds: 0.9 },
+};
+
+const DEFAULT_DURATION = "fast";
 
 // sizes of the board available in the menu: 5 = 5 x 5 with pattern 3 x 3 (the classic game)
 const SIZES = [5, 7, 9];
@@ -87,6 +104,9 @@ class Rubiks {
   resizeEvent?: () => void;
   unmountResize?: () => void;
   unmountEvents?: (() => void)[];
+  // how the tiles move to their new place: name of the function from easings.ts and key of DURATIONS
+  easing: string = DEFAULT_EASING;
+  duration: string = DEFAULT_DURATION;
   // decoration: bricks slowly falling behind the boards
   background: Background;
   // which player the menu / win dialog is turned to: player1 sits at the bottom (dialog as usual),
@@ -172,6 +192,17 @@ class Rubiks {
                 <label for="rubiks-size">Size of the board</label>
                 <div class="helper-text">Changing it starts a new game.</div>
               </div>
+              <h2>Movement of the tiles</h2>
+              <div class="input-wrapper">
+                <select id="rubiks-duration" class="duration" name="duration"></select>
+                <label for="rubiks-duration">Duration</label>
+                <div class="helper-text">How long a tile travels to its new place after a tap.</div>
+              </div>
+              <p>
+                Easing: how the speed changes on the way. Each picture shows the position of the tile (up) in time (right).
+              </p>
+              <!-- not a part of gcp-css: own component, buttons are generated in Rubiks.ts from easings.ts -->
+              <div class="easings no-gcp-css" role="radiogroup" aria-label="Easing"></div>
               <div class="checkbox-wrapper">
                 <input type="checkbox" id="rubiks-background" class="background-switch" />
                 <label for="rubiks-background">Animated background</label>
@@ -229,6 +260,32 @@ class Rubiks {
       this.parent.classList.add("single");
     } else {
       this.parent.classList.remove("single");
+    }
+
+    // movement of the tiles
+    {
+      const storedEasing = this.opt.stateGet("easing");
+
+      const storedDuration = this.opt.stateGet("duration");
+
+      this.setAnimation(
+        typeof storedEasing === "string" && Object.hasOwn(easings, storedEasing) ? storedEasing : DEFAULT_EASING,
+        typeof storedDuration === "string" && Object.hasOwn(DURATIONS, storedDuration) ? storedDuration : DEFAULT_DURATION,
+      );
+
+      const select = q<HTMLSelectElement>(this.parent, `select.duration`);
+
+      Object.entries(DURATIONS).forEach(([name, duration]) => {
+        const option = document.createElement("option");
+
+        option.value = name;
+
+        option.textContent = duration.label;
+
+        select.appendChild(option);
+      });
+
+      this.renderEasings();
     }
 
     this.background = new Background(this.parent);
@@ -341,7 +398,7 @@ class Rubiks {
         getAngle: () => (this.side === "player2" ? 180 : 0),
         onSnap: (angle) => this.setSide(angle === 180 ? "player2" : "player1"),
         // fields, buttons and tabs work as usual, dragging can start anywhere else
-        ignore: "input, select, textarea, label, a, button, [data-buttons], table",
+        ignore: "input, select, textarea, label, a, button, [data-buttons], table, .easings",
       }),
     );
 
@@ -427,6 +484,18 @@ class Rubiks {
         }
 
         // closest(): click lands on the svg icon inside the button
+        {
+          const easing = target.closest<HTMLElement>(`dialog .easings button`)?.dataset.easing;
+
+          if (easing && Object.hasOwn(easings, easing)) {
+            this.setAnimation(easing, this.duration);
+
+            this.opt.stateSet("easing", easing);
+
+            return;
+          }
+        }
+
         if (target.closest(`button[data-function="options"]`)) {
           this.optionsOpen("opt");
 
@@ -498,6 +567,16 @@ class Rubiks {
           return;
         }
 
+        if (target.matches(`select.duration`)) {
+          if (Object.hasOwn(DURATIONS, target.value)) {
+            this.setAnimation(this.easing, target.value);
+
+            this.opt.stateSet("duration", target.value);
+          }
+
+          return;
+        }
+
         if (target.matches(`select.size`)) {
           this.changeRows(target.value);
 
@@ -529,6 +608,107 @@ class Rubiks {
         this.parent.removeEventListener("change", event);
       });
     }
+  }
+
+  /**
+   * Changes the way the tiles move to their new place
+   *
+   * @param easing - name of a function from easings.ts
+   * @param duration - key of DURATIONS
+   */
+  setAnimation(easing: string, duration: string) {
+    const fn = easings[easing];
+
+    const time = DURATIONS[duration];
+
+    if (!fn || !time) {
+      throw th(`setAnimation() unknown easing >${easing}< or duration >${duration}<`);
+    }
+
+    this.easing = easing;
+
+    this.duration = duration;
+
+    // used by the transition of the tiles in Rubiks.css
+    this.parent.style.setProperty("--tile-duration", `${time.seconds}s`);
+
+    this.parent.style.setProperty("--tile-easing", toCss(fn));
+
+    // mark the picked one in the menu
+    this.parent.querySelectorAll<HTMLElement>("dialog .easings button").forEach((button) => {
+      button.setAttribute("aria-checked", String(button.dataset.easing === easing));
+    });
+  }
+
+  /**
+   * Draws the list of easings in the menu: one button for each function from easings.ts,
+   * with the curve of the function drawn on a square (time goes right, position of the tile goes up)
+   */
+  renderEasings() {
+    const box = q(this.parent, "dialog .easings");
+
+    box.innerHTML = "";
+
+    const svgns = "http://www.w3.org/2000/svg";
+
+    // the square is 100 x 100, with space above and below for the functions which go beyond the start / the end
+    const margin = 40;
+
+    const steps = 48;
+
+    Object.entries(easings).forEach(([name, easing]) => {
+      const button = document.createElement("button");
+
+      button.type = "button";
+
+      button.dataset.easing = name;
+
+      button.setAttribute("role", "radio");
+
+      button.setAttribute("aria-checked", String(name === this.easing));
+
+      button.setAttribute("aria-label", name);
+
+      const svg = document.createElementNS(svgns, "svg");
+
+      svg.setAttribute("viewBox", `-6 ${-margin} 112 ${100 + 2 * margin}`);
+
+      svg.setAttribute("aria-hidden", "true");
+
+      const square = document.createElementNS(svgns, "rect");
+
+      square.setAttribute("width", "100");
+
+      square.setAttribute("height", "100");
+
+      const curve = document.createElementNS(svgns, "polyline");
+
+      const points: string[] = [];
+
+      for (let i = 0; i <= steps; i += 1) {
+        const x = i / steps;
+
+        // y of svg grows down, position of the tile is drawn up
+        points.push(`${(x * 100).toFixed(1)},${(100 - easing(x) * 100).toFixed(1)}`);
+      }
+
+      curve.setAttribute("points", points.join(" "));
+
+      svg.appendChild(square);
+
+      svg.appendChild(curve);
+
+      const label = document.createElement("span");
+
+      // "easeInOutSine" -> "InOutSine": the prefix is the same everywhere and there is not much space
+      label.textContent = name.replace(/^ease/, "");
+
+      button.appendChild(svg);
+
+      button.appendChild(label);
+
+      box.appendChild(button);
+    });
   }
 
   moveSound(player: Player) {
@@ -842,6 +1022,8 @@ class Rubiks {
     });
 
     q<HTMLSelectElement>(this.parent, `select.size`).value = String(this.rows);
+
+    q<HTMLSelectElement>(this.parent, `select.duration`).value = this.duration;
 
     q<HTMLInputElement>(this.parent, `input.background-switch`).checked = this.background.enabled;
 

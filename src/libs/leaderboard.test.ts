@@ -54,8 +54,8 @@ describe("leaderboard", () => {
     }
 
     assert.equal(many.length, MAX_RESULTS);
-    assert.equal(many[0].seconds, 5);
-    assert.equal(many[many.length - 1].seconds, MAX_RESULTS + 4);
+    assert.equal(many[0]?.seconds, 5);
+    assert.equal(many[many.length - 1]?.seconds, MAX_RESULTS + 4);
   });
   it("wins - counted per name, only two players games, the best first", () => {
     const list = [

@@ -35,7 +35,7 @@ describe("moveDown", () => {
 
     const col = 1;
 
-    m[blankrow][col] = BLANK;
+    m[blankrow]![col] = BLANK;
 
     const pcol = moveDown(m, col, 1, blankrow);
 

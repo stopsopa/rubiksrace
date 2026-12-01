@@ -20,7 +20,9 @@ import moveDown from "./moveDown.ts";
  *          (click on the blank itself, not in its row / column, outside of the board, no blank on the board)
  */
 export default function click<T>(m: (T | Blank)[][], row: number, col: number): boolean {
-  if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || col < 0 || row >= m.length || col >= m[row].length) {
+  const clickedRow = m[row];
+
+  if (!clickedRow || !Number.isInteger(col) || col < 0 || col >= clickedRow.length) {
     return false;
   }
 

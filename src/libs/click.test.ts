@@ -52,7 +52,7 @@ describe("click", () => {
   it("no blank on the board - nothing", () => {
     const m = getMatrix();
 
-    m[2][2] = 33;
+    m[2]![2] = 33;
 
     assert.equal(click(m, 2, 0), false);
   });

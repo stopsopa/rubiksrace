@@ -148,9 +148,9 @@ export NODE_OPTIONS=""
       command: `
 set -e    
 export NODE_OPTIONS=""     
-node libs/preprocessor.js   
+pnpm run preprocessor
 `,
-      description: ``,
+      description: `generate build/preprocessed.js: env vars from .env exposed to the browser (mask: EXPOSE_EXTRA_ENV_VARIABLES)`,
       confirm: false,
     },
     ...setup,

@@ -35,7 +35,7 @@ describe("moveRight", () => {
 
     const row = 2;
 
-    m[row][blankcol] = BLANK;
+    m[row]![blankcol] = BLANK;
 
     const prow = moveRight(m, row, 1, blankcol);
 

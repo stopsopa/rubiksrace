@@ -6,21 +6,21 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "vendor": "mkdir -p src/vendor && cp node_modules/canvas-confetti/dist/confetti.module.mjs src/vendor/canvas-confetti.js",
+    "vendor": "mkdir -p src/vendor && cp node_modules/canvas-confetti/dist/confetti.module.mjs src/vendor/canvas-confetti.js && cp node_modules/envprocessor/dist/esm/env.js src/vendor/envprocessor.js",
     "transpile": "tsc -p tsconfig.build.json",
     "transpile:watch": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test \"src/**/*.test.ts\"",
-    "preprocessor": "node libs/preprocessor.js",
+    "preprocessor": "node --env-file=.env node_modules/envprocessor/dist/esm/cli.js --maskEnv EXPOSE_EXTRA_ENV_VARIABLES --verbose build/preprocessed.js",
     "build": "/bin/bash build.sh"
   },
   "devDependencies": {
     "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^24.19.4",
     "canvas-confetti": "^1.9.4",
-    "dotenv": "^18.0.10",
-    "express": "^4.22.3",
-    "serve-index": "^1.9.2",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "envprocessor": "^1.12.0"
   }
 }

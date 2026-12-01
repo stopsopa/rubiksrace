@@ -39,9 +39,9 @@ export default function prepareRandomizedColorsSet(rows: number, central: boolea
   if (central) {
     const cells = rows * rows;
 
-    for (let i = 0, l = list.length; i < l; i += 1) {
+    for (const color of list) {
       for (let k = 0; k < base - 1; k += 1) {
-        tmp.push(list[i]);
+        tmp.push(color);
       }
     }
 
@@ -59,11 +59,11 @@ export default function prepareRandomizedColorsSet(rows: number, central: boolea
     return tmp;
   }
 
-  for (let i = 0, l = list.length; i < l; i += 1) {
+  for (const [i, color] of list.entries()) {
     const ofThisColor = base + (i < extra ? 1 : 0);
 
     for (let k = 0; k < ofThisColor; k += 1) {
-      tmp.push(list[i]);
+      tmp.push(color);
     }
   }
 

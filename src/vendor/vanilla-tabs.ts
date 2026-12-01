@@ -1,3 +1,4 @@
+// @ts-nocheck - copy of a library: it is checked in its own repository with its own (less strict) settings
 /**
  * Copy of vanilla-tabs.ts from the vanilla-tabs skill (https://github.com/stopsopa/tabs), don't edit the code below.
  *
