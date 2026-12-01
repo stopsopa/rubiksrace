@@ -136,6 +136,8 @@ class Rubiks {
   duration: string = DEFAULT_DURATION;
   // account of the player (only when opt.account is given): when ready the leaderboard shows what is kept there
   account: AccountState = { ready: false, loading: false };
+  // decorations of the tiles which can be turned off in the menu (they cost a lot when the tiles move)
+  look: { texture: boolean; dents: boolean } = { texture: true, dents: true };
   // decoration: bricks slowly falling behind the boards
   background: Background;
   // which player the menu / win dialog is turned to: player1 sits at the bottom (dialog as usual),
@@ -232,7 +234,18 @@ class Rubiks {
               </p>
               <!-- not a part of gcp-css: own component, buttons are generated in Rubiks.ts from easings.ts -->
               <div class="easings no-gcp-css" role="radiogroup" aria-label="Easing"></div>
+              <h2>Look</h2>
+              <p>Everything here is only decoration. Turn it off when the game doesn't move smoothly.</p>
+              <!-- one wrapper for the whole group: input, label, helper-text repeated (see css/gcp-css.css) -->
               <div class="checkbox-wrapper">
+                <input type="checkbox" id="rubiks-texture" class="look-switch" name="texture" />
+                <label for="rubiks-texture">Ceramic tiles</label>
+                <div class="helper-text">Glaze, tiny dots and shading of the tiles.</div>
+
+                <input type="checkbox" id="rubiks-dents" class="look-switch" name="dents" />
+                <label for="rubiks-dents">Dents</label>
+                <div class="helper-text">Small chips in the edges of the tiles.</div>
+
                 <input type="checkbox" id="rubiks-background" class="background-switch" />
                 <label for="rubiks-background">Animated background</label>
                 <div class="helper-text">Bricks slowly drifting behind the boards.</div>
@@ -332,6 +345,11 @@ class Rubiks {
 
     // on by default, can be turned off in the menu
     this.background.setEnabled(this.opt.stateGet("background") !== "off");
+
+    // the same with the decorations of the tiles
+    this.setLook("texture", this.opt.stateGet("texture") !== "off");
+
+    this.setLook("dents", this.opt.stateGet("dents") !== "off");
 
     // size of the board
     this.rows = DEFAULT_SIZE;
@@ -633,6 +651,18 @@ class Rubiks {
       const event = (e: Event) => {
         const target = e.target as HTMLSelectElement;
 
+        if (target.matches(`input.look-switch`)) {
+          const input = target as unknown as HTMLInputElement;
+
+          if (input.name === "texture" || input.name === "dents") {
+            this.setLook(input.name, input.checked);
+
+            this.opt.stateSet(input.name, input.checked ? "on" : "off");
+          }
+
+          return;
+        }
+
         if (target.matches(`input.background-switch`)) {
           const enabled = (target as unknown as HTMLInputElement).checked;
 
@@ -785,6 +815,16 @@ class Rubiks {
 
       box.appendChild(button);
     });
+  }
+
+  /**
+   * Turns one of the decorations of the tiles on / off: "texture" (ceramic look) or "dents" (chips in the edges).
+   * They are pure css (see "ceramic look" and "dents" in Rubiks.css), turned off by a class on the main element
+   */
+  setLook(what: "texture" | "dents", enabled: boolean) {
+    this.look[what] = enabled;
+
+    this.parent.classList.toggle(`no-${what}`, !enabled);
   }
 
   moveSound(player: Player) {
@@ -1171,6 +1211,10 @@ class Rubiks {
     q<HTMLSelectElement>(this.parent, `select.duration`).value = this.duration;
 
     q<HTMLInputElement>(this.parent, `input.background-switch`).checked = this.background.enabled;
+
+    q<HTMLInputElement>(this.parent, `input.look-switch[name="texture"]`).checked = this.look.texture;
+
+    q<HTMLInputElement>(this.parent, `input.look-switch[name="dents"]`).checked = this.look.dents;
 
     if (block === "opt") {
       this.renderAccount();

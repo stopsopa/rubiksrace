@@ -254,6 +254,23 @@
   transform: translate(var(--box-bot-offset), var(--box-bot-offset));
   border-radius: var(--box-bot-margin);
 }
+/* ---- decorations of the tiles turned off in the menu (Rubiks.ts setLook()): they are the expensive part of every move,
+   each moving tile is drawn again on every frame with everything it has */
+
+/* no ceramic look: plain colour, like in the first version of the game */
+.rubiks.no-texture > div.top > div > div > div,
+.rubiks.no-texture > div.mid > div > div > div,
+.rubiks.no-texture > div.bot > div > div > div {
+  background-image: none;
+  box-shadow: none;
+}
+/* no dents: whole tile visible */
+.rubiks.no-dents > div.top > div > div > div,
+.rubiks.no-dents > div.mid > div > div > div,
+.rubiks.no-dents > div.bot > div > div > div {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
 .rubiks .RED {
   background-color: #cd071e;
 }
