@@ -1,14 +1,17 @@
 name: Pipeline
 on:
+  # every push to every branch is tested, built and released (deployed to GitHub Pages).
+  # There is one website, so the last push wins: whatever branch it was on, that is what is live.
   push:
-    branches:
-      - main
-  pull_request:
-  # trigger only for master and PR, commits to branches will be ignored
-  # if you wan't to trigger ci/cd for branch then just create PR
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
+
+# "the last one wins": a newer run cancels the older one which is still running,
+# so an older push can never finish after a newer one and overwrite it
+concurrency:
+  group: release
+  cancel-in-progress: true
 
 # by default the jobs can only read the repository,
 # permissions needed to deploy are given only to the github-pages job below
@@ -50,26 +53,20 @@ jobs:
       - name: Build (transpilation of *.ts to *.js)
         run: /bin/bash build.sh
 
-      # everything below only for the main branch: pull requests are tested and built, but never deployed
-
       # all files of the game get urls with the commit in them, so browsers never mix cached files of two deploys
       - name: Version assets
-        if: github.ref == 'refs/heads/main'
         run: /bin/bash .github/version_assets.sh
 
       - name: Clean before artifact
-        if: github.ref == 'refs/heads/main'
         run: /bin/bash .github/clean_before_artifact.sh
 
       - name: Upload artifact
-        if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
         with:
           path: .
 
   # Deployment job
   github-pages:
-    if: github.ref == 'refs/heads/main'
     # Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
     permissions:
       pages: write

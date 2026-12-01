@@ -89,8 +89,9 @@ Results are stored under `users/<user>/rubiksrace/results`. Firebase console: ht
 
 ## Deploy
 
-GitHub Actions ([.github/workflows/pipeline.yml](.github/workflows/pipeline.yml)): formatting, typecheck, unit tests and build
-for every push to `main` and every pull request, deploy to GitHub Pages only from `main`.
+GitHub Actions ([.github/workflows/pipeline.yml](.github/workflows/pipeline.yml)): formatting, typecheck, unit tests, build
+and deploy to GitHub Pages for every push to every branch. There is one website, so the last push wins,
+whatever branch it was on (a newer run cancels an older one which is still running).
 
 Before the deploy [.github/version_assets.sh](.github/version_assets.sh) copies all files of the game to a directory
 named after the commit (`src/<commit>/...`) and points the html files there. Thanks to that a browser never mixes
