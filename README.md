@@ -39,6 +39,20 @@ pnpm run transpile          # xx transpile  - transpilation only, no typecheckin
 /bin/bash test.sh           # unit tests (node:test, straight from *.test.ts files)
 ```
 
+## Menu
+
+Burger button opens the menu with three tabs:
+
+- **Players** - single player / two players, names of the players
+- **Settings** - sound of the move, each player picks own one (or "No sound"). List of sounds: [src/libs/moveSounds.ts](src/libs/moveSounds.ts)
+- **Leaderboard** - wins of each player in two players games and the best times of single player games
+
+Everything is kept only in the browser (`localStorage`, keys starting with `rubiks_race_`), nothing is sent anywhere,
+so the leaderboard is separate for each device and browser. Logic of the leaderboard: [src/libs/leaderboard.ts](src/libs/leaderboard.ts)
+
+Tabs are [vanilla-tabs](https://github.com/stopsopa/tabs) (`css/vanilla-tabs.css`, `src/vendor/vanilla-tabs.ts`),
+forms are [gcp-css](https://github.com/stopsopa/gcp-css) (`css/gcp-css.css`).
+
 ## Debug mode
 
 Add `?debug` to the url: http://localhost:4292/src/game.html?debug (works the same on the deployed version).
@@ -50,7 +64,7 @@ It turns on keyboard shortcuts which are off during the normal game:
 | `1` | announces win of player 1 (bottom board) without solving anything |
 | `2` | announces win of player 2 (top board) without solving anything    |
 
-Useful to see the "you win" dialog, confetti and sounds without playing. Keys are ignored while typing in the fields of the options dialog.
+Useful to see the "you win" dialog, confetti and sounds without playing. Wins forced this way are not stored in the leaderboard. Keys are ignored while typing in the fields of the options dialog.
 
 ## No bundler
 

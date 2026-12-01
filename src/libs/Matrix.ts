@@ -6,17 +6,9 @@ import prepareRandomizedColorsSet from "./prepareRandomizedColorsSet.ts";
 
 import thFactory from "./thFactory.ts";
 
+import click from "./click.ts";
+
 import { BLANK, map, type Blank, type Color } from "./constants.ts";
-
-import moveLeft from "./moveLeft.ts";
-
-import moveRight from "./moveRight.ts";
-
-import moveUp from "./moveUp.ts";
-
-import moveDown from "./moveDown.ts";
-
-import findBLANK from "./findBLANK.ts";
 
 // colour is what the rules of the game care about, element only draws it
 export type Tile = { color: Color; element: HTMLElement };
@@ -169,40 +161,9 @@ class Matrix {
       const clickedcol = Math.floor((e.clientX - rect.left) / boxSpan);
       const clickedrow = Math.floor((e.clientY - rect.top) / boxSpan);
 
-      if (clickedrow < 0 || clickedrow >= this.rows || clickedcol < 0 || clickedcol >= this.rows) {
+      // rules of the game are in click.ts (pure function, covered by unit tests)
+      if (!click(this.m, clickedrow, clickedcol)) {
         return;
-      }
-
-      const blank = findBLANK(this.m);
-
-      if (!blank) {
-        return;
-      }
-
-      const { row: blankrow, col: blankcol } = blank;
-
-      // nothing to move: click on the blank itself or not in the row / column of the blank
-      if (clickedrow === blankrow && clickedcol === blankcol) {
-        return;
-      }
-
-      if (clickedrow !== blankrow && clickedcol !== blankcol) {
-        return;
-      }
-
-      if (clickedrow === blankrow) {
-        if (clickedcol > blankcol) {
-          moveLeft(this.m, clickedrow, clickedcol, blankcol);
-        } else {
-          moveRight(this.m, clickedrow, clickedcol, blankcol);
-        }
-      }
-      if (clickedcol === blankcol) {
-        if (clickedrow > blankrow) {
-          moveUp(this.m, clickedcol, clickedrow, blankrow);
-        } else {
-          moveDown(this.m, clickedcol, clickedrow, blankrow);
-        }
       }
 
       // first the callback (sound of the move starts there), then the work with DOM: sound should not wait for anything

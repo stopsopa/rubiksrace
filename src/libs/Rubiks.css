@@ -196,15 +196,19 @@
   outline-offset: 2px;
 }
 
-/* ---- dialog: options and "you win"
-   form inside is styled by css/gcp-css.css (class "gcp-css" on the <form>), here is only what is specific to the game */
+/* ---- dialog: menu (tabs: players, settings, leaderboard) and "you win"
+   tabs are styled by css/vanilla-tabs.css (standard colors), forms by css/gcp-css.css (class "gcp-css" on the panels),
+   here is only what is specific to the game */
 
 .rubiks dialog {
   touch-action: none;
   box-sizing: border-box;
-  width: 340px;
+  width: 400px;
   max-width: calc(100vw - 32px);
-  padding: 24px;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100svh - 32px);
+  overflow-y: auto;
+  padding: 16px;
   border: none;
   border-radius: 8px;
   /* has to be the same as --gcp-css-bg: floating labels cover the border of the field with it */
@@ -223,15 +227,52 @@
   margin-top: 0;
   margin-bottom: 12px;
 }
-/* names are used only to announce the winner of two players game */
-.rubiks.single dialog .players {
+/* more air inside the panels of the tabs than the 10px of vanilla-tabs.css */
+.rubiks dialog [data-tabs] > div {
+  padding: 16px;
+}
+/* the last field in a panel doesn't need the space below it */
+.rubiks dialog [data-tabs] > div > :last-child,
+.rubiks dialog [data-tabs] > div > :last-child > :last-child {
+  margin-bottom: 0;
+}
+/* things which make sense only when there are two players: names, sound of the second one */
+.rubiks.single dialog .only-double {
   display: none;
+}
+.rubiks dialog .leaderboard table {
+  width: 100%;
+  margin-bottom: 16px;
+  border-collapse: collapse;
+  font-size: 14px;
+  color: var(--gcp-css-text, #3c4043);
+}
+.rubiks dialog .leaderboard th,
+.rubiks dialog .leaderboard td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid #dadce0;
+}
+.rubiks dialog .leaderboard th {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--gcp-css-gray-text, #5f6368);
+}
+/* position (#) */
+.rubiks dialog .leaderboard th:first-child,
+.rubiks dialog .leaderboard td:first-child {
+  width: 1%;
+  color: var(--gcp-css-gray-text, #5f6368);
+}
+/* names can be long */
+.rubiks dialog .leaderboard td {
+  overflow-wrap: anywhere;
 }
 .rubiks dialog .actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 16px;
 }
 .rubiks dialog .win .image {
   display: flex;
@@ -245,8 +286,12 @@
   margin: auto;
   border-radius: 4px;
 }
+.rubiks dialog .win .stats {
+  margin: 0;
+  text-align: center;
+}
 .rubiks dialog .win .text {
-  margin: 16px 0;
+  margin: 16px 0 4px 0;
   text-align: center;
   font-size: 22px;
   color: var(--gcp-css-text, #3c4043);

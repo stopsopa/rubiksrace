@@ -12,11 +12,20 @@ import compare from "./compare.ts";
 
 import SoundsRandom from "./SoundsRandom.ts";
 
-import SoundsSet from "./SoundsSet.ts";
+import {
+  DEFAULT_MOVE_SOUND,
+  isMoveSoundName,
+  moveSounds,
+  playMoveSound,
+  prepareMoveSound,
+  type MoveSoundName,
+} from "./moveSounds.ts";
 
-import softTap from "./softTap.ts";
+import * as leaderboard from "./leaderboard.ts";
 
 import q from "./q.ts";
+
+import vanillaTabs from "../vendor/vanilla-tabs.ts";
 
 const th = thFactory("Rubiks.ts");
 
@@ -24,29 +33,12 @@ export type RubiksOptions = {
   html: string;
   // should put an image celebrating the win in the given element
   getImage: (imagebox: HTMLElement) => Promise<void> | void;
-  // persistent state (mode, names of the players)
+  // persistent state (mode, names of the players, their sounds, leaderboard)
   stateGet: (key: string) => string | null | undefined;
   stateSet: (key: string, value: string) => void;
 };
 
-// recorded sounds available for the move of a tile, only the one chosen in MOVE_SOUND is downloaded
-// all of them are quite loud and distinct, see MOVE_VOLUME
-const clickSounds = {
-  "pop-pff": "https://stopsopa.github.io/sounds/click/pop-low.wav",
-  "pop-funny": "https://stopsopa.github.io/sounds/click/mixkit-electric-pop-2365.wav",
-  pop: "https://stopsopa.github.io/sounds/click/QKTA234-pop.mp3",
-  "pop-high": "https://stopsopa.github.io/sounds/click/pop-high.wav",
-  arcade1: "https://stopsopa.github.io/sounds/click/index.wav",
-  arcade2: "https://stopsopa.github.io/sounds/click/506288-SBsfi2-Simple_Arcade_Select_002.mp3",
-  pruiii: "https://stopsopa.github.io/sounds/click/pruiii.wav",
-};
-
-// played every time a tile (or a row of tiles) moves:
-//   "soft"                - discreet generated sound, see softTap.ts
-//   any key of clickSounds - recorded sound
-//   null                  - silence
-const MOVE_SOUND = "soft" as "soft" | keyof typeof clickSounds | null;
-
+// volume of the sound of the move (sets of sounds are defined in moveSounds.ts, each player picks one in the menu)
 // 0 (silence) to 1 (full volume)
 const MOVE_VOLUME = 0.15;
 
@@ -56,6 +48,10 @@ const MOVE_PITCH = {
   player1: 1,
   player2: 1.5,
 };
+
+type Player = keyof typeof MOVE_PITCH;
+
+const players: Player[] = ["player1", "player2"];
 
 type DialogBlock = "opt" | "win";
 
@@ -69,7 +65,11 @@ class Rubiks {
   rows: number;
   confetti: Confetti;
   soundWin: SoundsRandom;
-  soundAction: SoundsSet<keyof typeof clickSounds>;
+  // set of sounds picked by each player, see moveSounds.ts
+  sound: Record<Player, MoveSoundName>;
+  // current round: when the first move was made and how many moves each player did
+  roundStart: number | null = null;
+  moves: Record<Player, number> = { player1: 0, player2: 0 };
   modalOptions!: Modal;
   // board of player 2 (top), pattern (mid), board of player 1 (bot)
   mt!: Matrix;
@@ -105,35 +105,68 @@ class Rubiks {
     </div>
   </div>
   <dialog data-function="options">
-    <!-- styled with css/gcp-css.css: order of elements inside *-wrapper matters, see comment in that file -->
-    <form class="gcp-css" method="dialog">
+    <!--
+      tabs: css/vanilla-tabs.css + src/vendor/vanilla-tabs.ts, buttons and panels are matched by position
+      forms: css/gcp-css.css, it is turned on by class "gcp-css" (on each panel, not on the whole form, to not restyle
+             buttons of the tabs), order of elements inside *-wrapper matters, see comments in those files
+    -->
+    <form method="dialog">
       <div class="opt">
-        <h2>Mode</h2>
-        <div class="radio-wrapper">
-          <input type="radio" id="rubiks-mode-single" name="mode" value="single" />
-          <label for="rubiks-mode-single">Single player</label>
-
-          <input type="radio" id="rubiks-mode-double" name="mode" value="double" />
-          <label for="rubiks-mode-double">Two players</label>
-          <div class="helper-text">Sitting on the opposite sides of the screen.</div>
-        </div>
-        <div class="players">
-          <h2>Players</h2>
-          <div class="input-wrapper">
-            <input type="text" id="rubiks-player1" class="name" name="player1" placeholder=" " autocomplete="off" />
-            <label for="rubiks-player1">Player 1</label>
+        <div data-vanilla-tabs>
+          <div data-buttons>
+            <button type="button" class="active">Players</button>
+            <button type="button">Settings</button>
+            <button type="button">Leaderboard</button>
           </div>
-          <div class="input-wrapper">
-            <input type="text" id="rubiks-player2" class="name" name="player2" placeholder=" " autocomplete="off" />
-            <label for="rubiks-player2">Player 2</label>
+          <div data-tabs>
+            <div class="gcp-css">
+              <h2>Mode</h2>
+              <div class="radio-wrapper">
+                <input type="radio" id="rubiks-mode-single" name="mode" value="single" />
+                <label for="rubiks-mode-single">Single player</label>
+
+                <input type="radio" id="rubiks-mode-double" name="mode" value="double" />
+                <label for="rubiks-mode-double">Two players</label>
+                <div class="helper-text">Sitting on the opposite sides of the screen.</div>
+              </div>
+              <div class="only-double">
+                <h2>Names</h2>
+                <div class="input-wrapper">
+                  <input type="text" id="rubiks-player1" class="name" name="player1" placeholder=" " autocomplete="off" />
+                  <label for="rubiks-player1">Player 1 (bottom)</label>
+                </div>
+                <div class="input-wrapper">
+                  <input type="text" id="rubiks-player2" class="name" name="player2" placeholder=" " autocomplete="off" />
+                  <label for="rubiks-player2">Player 2 (top)</label>
+                </div>
+              </div>
+            </div>
+            <div class="gcp-css">
+              <h2>Sound of the move</h2>
+              <p>Each player picks own sound, or "No sound" to turn it off. Picking a sound plays it.</p>
+              <div class="input-wrapper">
+                <select id="rubiks-sound-player1" class="sound" name="player1"></select>
+                <label for="rubiks-sound-player1">Player 1 (bottom)</label>
+              </div>
+              <div class="input-wrapper only-double">
+                <select id="rubiks-sound-player2" class="sound" name="player2"></select>
+                <label for="rubiks-sound-player2">Player 2 (top)</label>
+                <div class="helper-text">Always a bit higher than the sound of player 1.</div>
+              </div>
+            </div>
+            <div class="gcp-css">
+              <div class="leaderboard"></div>
+              <button type="button" class="secondary" data-function="leaderboard-clear">Clear leaderboard</button>
+            </div>
           </div>
         </div>
       </div>
-      <div class="win">
+      <div class="win gcp-css">
         <div class="image"></div>
         <div class="text"></div>
+        <p class="stats"></p>
       </div>
-      <div class="actions">
+      <div class="actions gcp-css">
         <button type="button" class="secondary" data-function="close">Close</button>
         <button type="button" data-function="shuffle">Shuffle</button>
       </div>
@@ -182,11 +215,36 @@ class Rubiks {
       "https://stopsopa.github.io/sounds/win/hiya-2259.wav",
     ]);
 
-    this.soundAction = new SoundsSet(clickSounds);
+    const storedSound = (player: Player): MoveSoundName => {
+      const stored = this.opt.stateGet(`sound_${player}`);
 
-    if (MOVE_SOUND !== null && MOVE_SOUND !== "soft") {
-      this.soundAction.preload(MOVE_SOUND);
-    }
+      return isMoveSoundName(stored) ? stored : DEFAULT_MOVE_SOUND;
+    };
+
+    this.sound = {
+      player1: storedSound("player1"),
+      player2: storedSound("player2"),
+    };
+
+    players.forEach((player) => {
+      prepareMoveSound(this.sound[player]);
+
+      // list of sounds in the menu comes from moveSounds.ts
+      const select = q<HTMLSelectElement>(this.parent, `select.sound[name="${player}"]`);
+
+      Object.entries(moveSounds).forEach(([name, sound]) => {
+        const option = document.createElement("option");
+
+        option.value = name;
+
+        option.textContent = sound.label;
+
+        select.appendChild(option);
+      });
+    });
+
+    // handles clicks and keyboard of the tabs in the menu. Safe to call many times (more than one game on the page)
+    vanillaTabs.autoenable();
 
     this.init();
   }
@@ -200,6 +258,10 @@ class Rubiks {
 
     // new round
     this.finished = false;
+
+    this.roundStart = null;
+
+    this.moves = { player1: 0, player2: 0 };
 
     this.parent.classList.add("rubiks");
 
@@ -229,7 +291,7 @@ class Rubiks {
     }
 
     this.mt = new Matrix("top", q(this.parent, ".top"), this.rows, false, () => {
-      this.moveSound("player2");
+      this.moved("player2");
 
       this.checkPlayer2();
     });
@@ -237,7 +299,7 @@ class Rubiks {
     this.mm = new Matrix("mid", q(this.parent, ".mid"), this.rows - 2, true);
 
     this.mb = new Matrix("bot", q(this.parent, ".bot"), this.rows, false, () => {
-      this.moveSound("player1");
+      this.moved("player1");
 
       this.checkPlayer1();
     });
@@ -305,6 +367,16 @@ class Rubiks {
           this.init();
 
           this.optionsClose();
+
+          return;
+        }
+
+        if (target.matches(`dialog[data-function="options"] button[data-function="leaderboard-clear"]`)) {
+          if (window.confirm("Remove all results from the leaderboard?")) {
+            this.opt.stateSet("leaderboard", leaderboard.serialize([]));
+
+            this.renderLeaderboard();
+          }
         }
       };
       this.parent.addEventListener("click", event);
@@ -332,22 +404,155 @@ class Rubiks {
         this.parent.removeEventListener("input", event);
       });
     }
+
+    {
+      const event = (e: Event) => {
+        const target = e.target as HTMLSelectElement;
+
+        if (target.matches(`select.sound`)) {
+          const player = target.getAttribute("name");
+
+          if ((player === "player1" || player === "player2") && isMoveSoundName(target.value)) {
+            this.sound[player] = target.value;
+
+            this.opt.stateSet(`sound_${player}`, target.value);
+
+            // let the player hear what was picked
+            this.moveSound(player);
+          }
+        }
+      };
+      this.parent.addEventListener("change", event);
+      unmountEvents.push(() => {
+        this.parent.removeEventListener("change", event);
+      });
+    }
   }
 
-  moveSound(player: keyof typeof MOVE_PITCH) {
-    if (MOVE_SOUND === null) {
-      return;
+  moveSound(player: Player) {
+    playMoveSound(this.sound[player], MOVE_VOLUME, MOVE_PITCH[player]);
+  }
+
+  /**
+   * Called after every move of a tile (or a row of tiles)
+   */
+  moved(player: Player) {
+    // first thing: nothing should delay the sound
+    this.moveSound(player);
+
+    // clock of the round starts with the first move of anybody
+    if (this.roundStart === null) {
+      this.roundStart = Date.now();
     }
 
-    const pitch = MOVE_PITCH[player];
+    this.moves[player] += 1;
+  }
 
-    if (MOVE_SOUND === "soft") {
-      softTap(MOVE_VOLUME, pitch);
-
-      return;
+  /**
+   * Stores the result of the round which was just won in the leaderboard, returns it.
+   * null when there is nothing to store (win forced with debug keys, without playing)
+   */
+  storeResult(player: Player): leaderboard.Result | null {
+    if (this.roundStart === null || this.moves[player] === 0) {
+      return null;
     }
 
-    this.soundAction.play(MOVE_SOUND, MOVE_VOLUME, pitch);
+    const single = this.modeIsSingle();
+
+    const result: leaderboard.Result = {
+      mode: single ? "single" : "double",
+      winner: single ? "" : this.playerName(player),
+      seconds: Math.round((Date.now() - this.roundStart) / 100) / 10,
+      moves: this.moves[player],
+      date: new Date().toISOString(),
+    };
+
+    const results = leaderboard.add(leaderboard.parse(this.opt.stateGet("leaderboard")), result);
+
+    this.opt.stateSet("leaderboard", leaderboard.serialize(results));
+
+    return result;
+  }
+
+  playerName(player: Player): string {
+    return this[player].trim() || (player === "player1" ? "Player 1" : "Player 2");
+  }
+
+  /**
+   * Draws the tab "Leaderboard" from what is stored
+   */
+  renderLeaderboard() {
+    const box = q(this.parent, "dialog .leaderboard");
+
+    const results = leaderboard.parse(this.opt.stateGet("leaderboard"));
+
+    box.innerHTML = "";
+
+    const section = (title: string, head: string[], rows: string[][], empty: string) => {
+      const h2 = document.createElement("h2");
+
+      h2.textContent = title;
+
+      box.appendChild(h2);
+
+      if (rows.length === 0) {
+        const p = document.createElement("p");
+
+        p.textContent = empty;
+
+        box.appendChild(p);
+
+        return;
+      }
+
+      const table = document.createElement("table");
+
+      const add = (tag: "th" | "td", cells: string[]) => {
+        const tr = document.createElement("tr");
+
+        cells.forEach((text) => {
+          const cell = document.createElement(tag);
+
+          // textContent: names are typed by the users
+          cell.textContent = text;
+
+          tr.appendChild(cell);
+        });
+
+        table.appendChild(tr);
+      };
+
+      add("th", head);
+
+      rows.forEach((row) => add("td", row));
+
+      box.appendChild(table);
+    };
+
+    section(
+      "Two players",
+      ["#", "Player", "Wins", "Best time"],
+      leaderboard
+        .wins(results)
+        .map((w, i) => [String(i + 1), w.name, String(w.wins), leaderboard.formatTime(w.best)]),
+      "No games yet. Win a game of two players to get here.",
+    );
+
+    section(
+      "Single player: best times",
+      ["#", "Time", "Moves", "Date"],
+      leaderboard
+        .bestSingle(results)
+        .map((r, i) => [
+          String(i + 1),
+          leaderboard.formatTime(r.seconds),
+          String(r.moves),
+          new Date(r.date).toLocaleDateString(),
+        ]),
+      "No games yet. Solve the pattern in single player mode to get here.",
+    );
+
+    q<HTMLButtonElement>(this.parent, 'dialog [data-function="leaderboard-clear"]').disabled = results.length === 0;
   }
 
   /**
@@ -411,8 +616,10 @@ class Rubiks {
       if (this.modeIsSingle()) {
         text.textContent = "You win";
       } else {
-        text.textContent = `${this.player1 || "Player 1"} wins`;
+        text.textContent = `${this.playerName("player1")} wins`;
       }
+
+      this.showStats(this.storeResult("player1"));
     }
   }
 
@@ -434,8 +641,19 @@ class Rubiks {
 
       const text = q(this.parent, '[data-function="options"] .win .text');
 
-      text.textContent = `${this.player2 || "Player 2"} wins`;
+      text.textContent = `${this.playerName("player2")} wins`;
+
+      this.showStats(this.storeResult("player2"));
     }
+  }
+
+  /**
+   * Line under the name of the winner: time and number of moves
+   */
+  showStats(result: leaderboard.Result | null) {
+    q(this.parent, "dialog .win .stats").textContent = result
+      ? `${leaderboard.formatTime(result.seconds)} · ${result.moves} ${result.moves === 1 ? "move" : "moves"}`
+      : "";
   }
 
   showDialogBlock(block: DialogBlock) {
@@ -462,8 +680,15 @@ class Rubiks {
       `input[type="radio"][name="mode"][value="${this.modeIsSingle() ? "single" : "double"}"]`,
     ).checked = true;
 
-    q<HTMLInputElement>(this.parent, '[name="player1"]').value = this.player1;
-    q<HTMLInputElement>(this.parent, '[name="player2"]').value = this.player2;
+    players.forEach((player) => {
+      q<HTMLInputElement>(this.parent, `input.name[name="${player}"]`).value = this[player];
+
+      q<HTMLSelectElement>(this.parent, `select.sound[name="${player}"]`).value = this.sound[player];
+    });
+
+    if (block === "opt") {
+      this.renderLeaderboard();
+    }
 
     if (block === "win") {
       this.opt.getImage(q(this.parent, ".win  .image"));

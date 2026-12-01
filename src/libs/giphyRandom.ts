@@ -9,6 +9,8 @@ export default async function giphyRandom(apiKey: string, tag: string): Promise<
 
   url.searchParams.set("api_key", apiKey);
   url.searchParams.set("tag", tag);
+  // only content for everyone: the game is for children
+  url.searchParams.set("rating", "g");
   url.searchParams.set("cacheBuster", String(new Date().getTime()));
 
   const res = await fetch(url);
