@@ -31,6 +31,8 @@ import dragRotate from "./dragRotate.ts";
 
 import Background from "./Background.ts";
 
+import tileTexture from "./tileTexture.ts";
+
 import vanillaTabs from "../vendor/vanilla-tabs.ts";
 
 const th = thFactory("Rubiks.ts");
@@ -340,6 +342,11 @@ class Rubiks {
     }
 
     this.renderAccount();
+
+    // noise of the ceramic tiles drawn once into bitmaps (a moment later the tiles switch to them by themselves)
+    this.parent.classList.add("rubiks");
+
+    tileTexture(this.parent);
 
     this.background = new Background(this.parent);
 

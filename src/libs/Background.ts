@@ -3,7 +3,13 @@
  * half of them down and half up (the game is played from both sides of the screen), each tilted in its own direction
  * and slowly turning. Faded, so they don't compete with the boards (they are visible only in the black areas around them).
  *
- * One <canvas> stretched over the whole game, drawn about 30 times per second (the movement is slow, more is not needed).
+ * Built to cost nothing while the game is played:
+ *   - each brick is a small html element, drawn by the browser once
+ *   - its whole journey through the screen is ONE animation of "transform" (Web Animations API), which the browser
+ *     runs by itself on the graphics card: no javascript and no drawing on any frame
+ *   - javascript wakes up only when a brick leaves the screen (once per a minute or two for each brick), to send a new one
+ * (the first version drew all bricks on a <canvas> 30 times per second and was the most expensive thing in the game)
+ *
  * Nothing moves when the system setting "reduce motion" is on: bricks are just scattered and stay still.
  *
  * Everything worth tuning is in the constants below.
@@ -78,26 +84,9 @@ const TILE_MAX = 0.085;
 // one brick for every that many square px of the screen
 const AREA_PER_BRICK = 55000;
 
-const FRAME_MS = 1000 / 30;
-
 type Brick = {
-  cells: [number, number][];
-  colors: string[];
-  // position of the centre of the brick (px) and size of one tile (px)
-  x: number;
-  y: number;
-  tile: number;
-  // px per second, positive - falls down, negative - goes up
-  speed: number;
-  // tilt in radians and how fast it changes (radians per second)
-  angle: number;
-  spin: number;
-  // distance from the centre to the farthest corner (px): the brick is out of the screen when it is further than that
-  radius: number;
-  opacity: number;
-  // size of the brick in tiles
-  cols: number;
-  rows: number;
+  element: HTMLElement;
+  animation?: Animation;
 };
 
 const random = (min: number, max: number) => min + Math.random() * (max - min);
@@ -106,35 +95,31 @@ const random = (min: number, max: number) => min + Math.random() * (max - min);
 const pick = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)] as T;
 
 export default class Background {
-  canvas: HTMLCanvasElement;
-  ctx: CanvasRenderingContext2D | null;
+  // covers the whole game, bricks are its children
+  element: HTMLElement;
   parent: HTMLElement;
   bricks: Brick[] = [];
   width: number = 0;
   height: number = 0;
   enabled: boolean = true;
   running: boolean = false;
-  frame: number = 0;
-  last: number = 0;
   observer: ResizeObserver;
   reducedMotion: MediaQueryList;
 
   /**
-   * @param parent - element to cover, the canvas is added as its first child.
-   *                 Needs "isolation: isolate" (or other stacking context) in css, the canvas has z-index: -1
+   * @param parent - element to cover, the background is added as its first child.
+   *                 Needs "isolation: isolate" (or other stacking context) in css, the background has z-index: -1
    */
   constructor(parent: HTMLElement) {
     this.parent = parent;
 
-    this.canvas = document.createElement("canvas");
+    this.element = document.createElement("div");
 
-    this.canvas.className = "background";
+    this.element.className = "background";
 
-    this.canvas.setAttribute("aria-hidden", "true");
+    this.element.setAttribute("aria-hidden", "true");
 
-    this.ctx = this.canvas.getContext("2d");
-
-    parent.insertBefore(this.canvas, parent.firstChild);
+    parent.insertBefore(this.element, parent.firstChild);
 
     this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -151,7 +136,7 @@ export default class Background {
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
 
-    this.canvas.style.display = enabled ? "" : "none";
+    this.element.style.display = enabled ? "" : "none";
 
     if (enabled) {
       this.start();
@@ -165,49 +150,20 @@ export default class Background {
       return;
     }
 
-    // nothing is animated when the user asked the system for less motion: one still picture
+    // nothing is animated when the user asked the system for less motion: bricks stay where they are
     if (this.reducedMotion.matches) {
-      this.draw();
-
       return;
     }
 
     this.running = true;
 
-    this.last = 0;
-
-    const loop = (now: number) => {
-      if (!this.running) {
-        return;
-      }
-
-      this.frame = window.requestAnimationFrame(loop);
-
-      if (this.last === 0) {
-        this.last = now;
-      }
-
-      const elapsed = now - this.last;
-
-      if (elapsed < FRAME_MS) {
-        return;
-      }
-
-      this.last = now;
-
-      // after a pause (tab in the background) don't jump: at most 100ms at once
-      this.step(Math.min(elapsed, 100) / 1000);
-
-      this.draw();
-    };
-
-    this.frame = window.requestAnimationFrame(loop);
+    this.bricks.forEach((brick) => brick.animation?.play());
   }
 
   stop() {
     this.running = false;
 
-    window.cancelAnimationFrame(this.frame);
+    this.bricks.forEach((brick) => brick.animation?.pause());
   }
 
   destroy() {
@@ -215,9 +171,25 @@ export default class Background {
 
     this.observer.disconnect();
 
-    this.canvas.remove();
+    this.clear();
+
+    this.element.remove();
   }
 
+  clear() {
+    this.bricks.forEach((brick) => {
+      brick.animation?.cancel();
+
+      brick.element.remove();
+    });
+
+    this.bricks = [];
+  }
+
+  /**
+   * Size of the screen changed: everything depends on it (number of bricks, their size, length of the journey),
+   * so all bricks are made again. Rare (rotation of the device, resizing of the window)
+   */
   resize() {
     const width = this.parent.clientWidth;
 
@@ -227,147 +199,130 @@ export default class Background {
       return;
     }
 
-    // sharp on retina, but not more than 2: bigger canvas costs battery and nobody sees the difference in faded shapes
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-
-    this.canvas.width = Math.round(width * ratio);
-
-    this.canvas.height = Math.round(height * ratio);
-
-    this.ctx?.setTransform(ratio, 0, 0, ratio, 0, 0);
-
-    // keep the bricks where they were, proportionally
-    if (this.width > 0 && this.height > 0) {
-      this.bricks.forEach((brick) => {
-        brick.x *= width / this.width;
-        brick.y *= height / this.height;
-      });
-    }
-
     this.width = width;
 
     this.height = height;
 
+    this.clear();
+
     const wanted = width > 0 && height > 0 ? Math.max(4, Math.round((width * height) / AREA_PER_BRICK)) : 0;
 
-    while (this.bricks.length < wanted) {
+    for (let i = 0; i < wanted; i += 1) {
       this.bricks.push(this.create(true));
     }
-
-    this.bricks.length = wanted;
-
-    this.draw();
   }
 
   /**
-   * @param anywhere - true: somewhere on the screen (the first picture), false: just above the top edge
+   * Makes one brick and sends it on its journey through the screen
+   *
+   * @param anywhere - true: it starts somewhere in the middle of the journey (the first picture should not be empty),
+   *                   false: it starts behind the edge of the screen
    */
   create(anywhere: boolean): Brick {
-    const shape = pick(SHAPES);
-
-    const cells = shape.map(([c, r]): [number, number] => [c, r]);
+    const cells = pick(SHAPES);
 
     const cols = Math.max(...cells.map(([c]) => c)) + 1;
 
     const rows = Math.max(...cells.map(([, r]) => r)) + 1;
 
-    const tile = Math.min(this.width, this.height) * random(TILE_MIN, TILE_MAX);
+    const tile = Math.round(Math.min(this.width, this.height) * random(TILE_MIN, TILE_MAX));
 
+    // the same proportions as tiles of the boards: gap 10% of the tile, rounded corners
+    const gap = tile * 0.1;
+
+    const element = document.createElement("div");
+
+    element.style.width = `${cols * tile}px`;
+
+    element.style.height = `${rows * tile}px`;
+
+    element.style.opacity = random(OPACITY_MIN, OPACITY_MAX).toFixed(3);
+
+    cells.forEach(([c, r]) => {
+      const cell = document.createElement("div");
+
+      cell.style.left = `${c * tile + gap / 2}px`;
+
+      cell.style.top = `${r * tile + gap / 2}px`;
+
+      cell.style.width = cell.style.height = `${tile - gap}px`;
+
+      cell.style.borderRadius = `${gap}px`;
+
+      cell.style.backgroundColor = pick(COLORS);
+
+      element.appendChild(cell);
+    });
+
+    this.element.appendChild(element);
+
+    // distance from the centre to the farthest corner: the brick is out of the screen when its centre is further than that
     const radius = (Math.hypot(cols, rows) * tile) / 2;
 
     // half of the bricks go up
-    const direction = Math.random() < 0.5 ? 1 : -1;
+    const down = Math.random() < 0.5;
 
-    let y: number;
+    // position of the top left corner of the brick: x never changes, y goes from behind one edge to behind the other
+    const x = random(0, this.width) - (cols * tile) / 2;
+
+    const before = -radius - (rows * tile) / 2;
+
+    const after = this.height + radius - (rows * tile) / 2;
+
+    const from = down ? before : after;
+
+    const to = down ? after : before;
+
+    // px per second, the same idea as before: brick needs 1.5 - 4 minutes for the height of the screen
+    const speed = (this.height * random(SPEED_MIN, SPEED_MAX)) / 60;
+
+    const seconds = Math.abs(to - from) / speed;
+
+    // tilt at the start and how much it turns during the journey (degrees)
+    const angle = random(0, 360);
+
+    const spin = (Math.random() < 0.5 ? 1 : -1) * random(SPIN_MIN, SPIN_MAX) * 360 * (seconds / 60);
+
+    const brick: Brick = { element };
+
+    const place = (y: number, deg: number) =>
+      `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${deg.toFixed(1)}deg)`;
+
+    if (this.reducedMotion.matches) {
+      element.style.transform = place(random(before, after), angle);
+
+      return brick;
+    }
+
+    const animation = element.animate([{ transform: place(from, angle) }, { transform: place(to, angle + spin) }], {
+      duration: seconds * 1000,
+      easing: "linear",
+      fill: "both",
+    });
 
     if (anywhere) {
-      y = random(-radius, this.height + radius);
-    } else {
-      // just behind the edge it comes from, some of them a bit later than others
-      const delay = random(0, this.height * 0.2);
-
-      y = direction === 1 ? -radius - delay : this.height + radius + delay;
+      animation.currentTime = random(0, seconds * 1000);
     }
 
-    return {
-      cells,
-      colors: cells.map(() => pick(COLORS)),
-      x: random(0, this.width),
-      y,
-      tile,
-      speed: (direction * this.height * random(SPEED_MIN, SPEED_MAX)) / 60,
-      angle: random(0, Math.PI * 2),
-      spin: ((Math.random() < 0.5 ? 1 : -1) * random(SPIN_MIN, SPIN_MAX) * Math.PI * 2) / 60,
-      radius,
-      opacity: random(OPACITY_MIN, OPACITY_MAX),
-      cols,
-      rows,
-    };
-  }
+    if (!this.running) {
+      animation.pause();
+    }
 
-  step(seconds: number) {
-    for (const [i, brick] of this.bricks.entries()) {
-      brick.y += brick.speed * seconds;
+    // left the screen: new brick comes in from behind an edge
+    animation.onfinish = () => {
+      const index = this.bricks.indexOf(brick);
 
-      brick.angle += brick.spin * seconds;
-
-      // left the screen (through the bottom when falling, through the top when going up): new one comes in
-      if (brick.speed > 0 ? brick.y - brick.radius > this.height : brick.y + brick.radius < 0) {
-        this.bricks[i] = this.create(false);
+      if (index === -1) {
+        return;
       }
-    }
-  }
 
-  draw() {
-    const ctx = this.ctx;
+      element.remove();
 
-    if (!ctx) {
-      return;
-    }
+      this.bricks[index] = this.create(false);
+    };
 
-    ctx.clearRect(0, 0, this.width, this.height);
+    brick.animation = animation;
 
-    for (const brick of this.bricks) {
-      // the same proportions as tiles of the boards: gap 10% of the tile, rounded corners
-      const gap = brick.tile * 0.1;
-
-      const size = brick.tile - gap;
-
-      const radius = gap;
-
-      ctx.globalAlpha = brick.opacity;
-
-      // tiles are drawn around the centre of the brick, turned by its tilt
-      ctx.save();
-
-      ctx.translate(brick.x, brick.y);
-
-      ctx.rotate(brick.angle);
-
-      const left = (-brick.cols * brick.tile) / 2;
-
-      const top = (-brick.rows * brick.tile) / 2;
-
-      brick.cells.forEach(([c, r], i) => {
-        const x = left + c * brick.tile + gap / 2;
-
-        const y = top + r * brick.tile + gap / 2;
-
-        ctx.fillStyle = brick.colors[i] ?? "#ffffff";
-
-        ctx.beginPath();
-        ctx.moveTo(x + radius, y);
-        ctx.arcTo(x + size, y, x + size, y + size, radius);
-        ctx.arcTo(x + size, y + size, x, y + size, radius);
-        ctx.arcTo(x, y + size, x, y, radius);
-        ctx.arcTo(x, y, x + size, y, radius);
-        ctx.closePath();
-        ctx.fill();
-      });
-
-      ctx.restore();
-    }
-
-    ctx.globalAlpha = 1;
+    return brick;
   }
 }

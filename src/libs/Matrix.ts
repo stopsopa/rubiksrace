@@ -11,7 +11,8 @@ import click from "./click.ts";
 import { BLANK, map, type Blank, type Color } from "./constants.ts";
 
 // colour is what the rules of the game care about, element only draws it
-export type Tile = { color: Color; element: HTMLElement };
+// transform: where the element was put the last time (see updateTopLeft())
+export type Tile = { color: Color; element: HTMLElement; transform?: string };
 
 export type Cell = Tile | Blank;
 
@@ -177,7 +178,14 @@ class Matrix {
 
     this.iterate((cell, row, col) => {
       if (cell !== BLANK) {
-        cell.element.style.transform = `translate(${col * boxSpan + offset}px, ${row * boxSpan + offset}px)`;
+        const transform = `translate(${col * boxSpan + offset}px, ${row * boxSpan + offset}px)`;
+
+        // only tiles which really changed the place are touched: a move changes a few of them, not the whole board
+        if (cell.transform !== transform) {
+          cell.transform = transform;
+
+          cell.element.style.transform = transform;
+        }
       }
       return true;
     });

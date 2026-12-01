@@ -1,0 +1,10 @@
+/**
+ * Plain: flat colour and nothing else, like in the first version of the game.
+ * The cheapest style to draw, for devices where the others don't move smoothly.
+ *
+ * The game already draws a tile like this when a style adds nothing (see ".face" in src/libs/Rubiks.css),
+ * so there is only one rule here, to say it out loud.
+ */
+.rubiks[data-style="plain"] .face {
+  background-color: var(--tile-color);
+}
