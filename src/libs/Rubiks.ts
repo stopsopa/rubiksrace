@@ -27,6 +27,8 @@ import q from "./q.ts";
 
 import dragRotate from "./dragRotate.ts";
 
+import Background from "./Background.ts";
+
 import vanillaTabs from "../vendor/vanilla-tabs.ts";
 
 const th = thFactory("Rubiks.ts");
@@ -85,6 +87,8 @@ class Rubiks {
   resizeEvent?: () => void;
   unmountResize?: () => void;
   unmountEvents?: (() => void)[];
+  // decoration: bricks slowly falling behind the boards
+  background: Background;
   // which player the menu / win dialog is turned to: player1 sits at the bottom (dialog as usual),
   // player2 at the top (dialog rotated by 180 degrees). The menu shows the name and the sound of that player
   side: Player = "player1";
@@ -168,6 +172,11 @@ class Rubiks {
                 <label for="rubiks-size">Size of the board</label>
                 <div class="helper-text">Changing it starts a new game.</div>
               </div>
+              <div class="checkbox-wrapper">
+                <input type="checkbox" id="rubiks-background" class="background-switch" />
+                <label for="rubiks-background">Animated background</label>
+                <div class="helper-text">Bricks slowly falling behind the boards.</div>
+              </div>
               <h2>Sound of your moves</h2>
               <p>Picking a sound plays it, "No sound" turns it off.</p>
               <div class="input-wrapper for-player1">
@@ -221,6 +230,11 @@ class Rubiks {
     } else {
       this.parent.classList.remove("single");
     }
+
+    this.background = new Background(this.parent);
+
+    // on by default, can be turned off in the menu
+    this.background.setEnabled(this.opt.stateGet("background") !== "off");
 
     // size of the board
     this.rows = DEFAULT_SIZE;
@@ -302,6 +316,8 @@ class Rubiks {
     const unmountEvents: (() => void)[] = [];
 
     this.unmountEvents = unmountEvents;
+
+    this.background.start();
 
     // new round
     this.finished = false;
@@ -471,6 +487,16 @@ class Rubiks {
     {
       const event = (e: Event) => {
         const target = e.target as HTMLSelectElement;
+
+        if (target.matches(`input.background-switch`)) {
+          const enabled = (target as unknown as HTMLInputElement).checked;
+
+          this.background.setEnabled(enabled);
+
+          this.opt.stateSet("background", enabled ? "on" : "off");
+
+          return;
+        }
 
         if (target.matches(`select.size`)) {
           this.changeRows(target.value);
@@ -790,6 +816,8 @@ class Rubiks {
 
     q<HTMLSelectElement>(this.parent, `select.size`).value = String(this.rows);
 
+    q<HTMLInputElement>(this.parent, `input.background-switch`).checked = this.background.enabled;
+
     if (block === "opt") {
       this.renderLeaderboard();
     }
@@ -821,7 +849,11 @@ class Rubiks {
     this.mm && this.mm.unmount();
     this.mb && this.mb.unmount();
 
+    this.background?.stop();
+
     if (empty) {
+      this.background?.destroy();
+
       this.parent.innerHTML = "";
     }
 
