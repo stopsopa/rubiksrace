@@ -1,0 +1,105 @@
+/**
+ * Candy: glossy hard candy / jelly sweets. Very rounded and puffy, juicy colours with a darker edge,
+ * a big soft white gloss on the upper part, a small sharp sparkle, and a lighter glow at the bottom,
+ * as if the light was passing through the sweet.
+ * Everything is css (gradients, shadows, ::before and ::after), no child elements.
+ * index.ts adds only a short jelly wobble when a tile moves.
+ */
+
+/* ---- shades of every sweet:
+     --tile-color    the juicy colour of the body
+     --candy-edge    darker colour of the same family, for the edge and the bottom (thicker candy = darker)
+     --candy-glow    lighter colour of the same family, for the light passing through at the bottom
+   The pairs which are close are pulled apart on purpose: yellow is a cold lemon (its edge goes to olive, not to orange),
+   orange is a deep tangerine, red is a cherry leaning to pink, not to orange. */
+.rubiks[data-style="candy"] [data-color="RED"] {
+  --tile-color: #e40c2e;
+  --candy-edge: #8f0020;
+  --candy-glow: #ff6f86;
+}
+.rubiks[data-style="candy"] [data-color="ORANGE"] {
+  --tile-color: #ff8514;
+  --candy-edge: #c85400;
+  --candy-glow: #ffc27a;
+}
+.rubiks[data-style="candy"] [data-color="YELLOW"] {
+  --tile-color: #ffe500;
+  --candy-edge: #c9a800;
+  --candy-glow: #fffbb0;
+}
+.rubiks[data-style="candy"] [data-color="GREEN"] {
+  --tile-color: #35b81f;
+  --candy-edge: #14700b;
+  --candy-glow: #a4f07a;
+}
+.rubiks[data-style="candy"] [data-color="BLUE"] {
+  --tile-color: #2f6fe0;
+  --candy-edge: #153a96;
+  --candy-glow: #8fc4ff;
+}
+/* white: a milky sugar candy. The edge is a cold blue-grey (never cream, cream could be taken for yellow)
+   and the body stays pure white */
+.rubiks[data-style="candy"] [data-color="WHITE"] {
+  --tile-color: #ffffff;
+  --candy-edge: #9fb2d2;
+  --candy-glow: #ffffff;
+}
+
+.rubiks[data-style="candy"] .face {
+  /* puffy shape: corners much rounder than the default ones */
+  border-radius: 32%;
+  background-color: var(--tile-color);
+  /* layers above the colour, from the top:
+       1. light passing through: soft lighter glow in the lower part
+       2. thicker candy at the sides is darker: the colour of the edge comes in near the border */
+  background-image:
+    radial-gradient(ellipse 62% 34% at 50% 84%, var(--candy-glow), transparent 100%),
+    radial-gradient(ellipse 75% 75% at 50% 42%, transparent 55%, var(--candy-edge) 135%);
+  /* edge of the sweet, all inside the tile:
+       - thin dark outline which makes the shape crisp also on the smallest tiles
+       - soft dark rim all around (the "puff")
+       - heavier shade at the very bottom
+       - thin bright line at the bottom edge: light reflected back from the table */
+  box-shadow:
+    inset 0 0 0 calc(var(--tile-size) * 0.012) var(--candy-edge),
+    inset 0 0 calc(var(--tile-size) * 0.12) calc(var(--tile-size) * 0.01) var(--candy-edge),
+    inset 0 calc(var(--tile-size) * -0.07) calc(var(--tile-size) * 0.1) calc(var(--tile-size) * -0.03) var(--candy-edge),
+    inset 0 calc(var(--tile-size) * -0.025) calc(var(--tile-size) * 0.03) calc(var(--tile-size) * -0.015)
+      rgb(255 255 255 / 0.55);
+}
+
+/* ---- the big gloss: soft white highlight lying on the upper part, strong at its top and fading down,
+   like a reflection of a window on a wet sweet */
+.rubiks[data-style="candy"] .face::before {
+  content: "";
+  position: absolute;
+  left: 11%;
+  top: 5%;
+  width: 78%;
+  height: 42%;
+  /* flat top following the rounded corners of the sweet, bottom curved like a smile */
+  border-radius: 42% 42% 50% 50% / 55% 55% 45% 45%;
+  background-image: linear-gradient(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.3) 55%, rgb(255 255 255 / 0.04));
+}
+
+/* ---- the sparkle: small sharp white dot with a tiny one next to it, in the lower right part,
+   on the clean colour where it is seen best */
+.rubiks[data-style="candy"] .face::after {
+  content: "";
+  position: absolute;
+  left: 62%;
+  top: 58%;
+  width: 24%;
+  height: 24%;
+  background-image:
+    radial-gradient(circle at 62% 60%, rgb(255 255 255 / 0.95) 0 24%, transparent 30%),
+    radial-gradient(circle at 18% 20%, rgb(255 255 255 / 0.8) 0 9%, transparent 14%);
+}
+
+/* on the white sweet a white gloss can't be seen: there the body is shaded a bit more with the cold edge colour,
+   so the white highlights have something to stand out from */
+.rubiks[data-style="candy"] [data-color="WHITE"] .face {
+  background-image:
+    radial-gradient(ellipse 62% 34% at 50% 84%, var(--candy-glow), transparent 100%),
+    radial-gradient(ellipse 75% 75% at 50% 42%, rgb(226 235 250 / 0.4) 35%, var(--candy-edge) 175%);
+}

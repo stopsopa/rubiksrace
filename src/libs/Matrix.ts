@@ -10,9 +10,23 @@ import click from "./click.ts";
 
 import { BLANK, map, type Blank, type Color } from "./constants.ts";
 
-// colour is what the rules of the game care about, element only draws it
-// transform: where the element was put the last time (see updateTopLeft())
-export type Tile = { color: Color; element: HTMLElement; transform?: string };
+import type { TileContext, TileStyle } from "../styles/types.ts";
+
+/**
+ * One tile.
+ *   color     what the rules of the game care about
+ *   element   belongs to the game: its place (transform), movement (transition) and size
+ *   face      the only child of the element, belongs to the style picked by the player (how the tile looks)
+ *   transform, row, col   where the element was put the last time (see updateTopLeft())
+ */
+export type Tile = {
+  color: Color;
+  element: HTMLElement;
+  face: HTMLElement;
+  transform?: string;
+  row?: number;
+  col?: number;
+};
 
 export type Cell = Tile | Blank;
 
@@ -26,6 +40,8 @@ class Matrix {
   central: boolean;
   // called after every click which moved at least one tile
   onMove?: () => void;
+  // style of the tiles picked by the player (src/styles), undefined: plain tiles
+  style?: TileStyle;
   th: (msg: string) => Error;
   m: Cell[][] = [];
   boxSpan?: number;
@@ -118,39 +134,60 @@ class Matrix {
           return BLANK;
         }
 
-        element.classList.add(String(map[color]));
+        // for the styles: [data-color="RED"] and the css variable --tile-color (see Rubiks.css)
+        element.dataset.color = String(map[color]);
 
-        // ceramic look (see Rubiks.css): every tile shows different part of the texture and is fired a bit differently
-        element.style.setProperty("--tile-x", `${Math.floor(Math.random() * 100)}%`);
-        element.style.setProperty("--tile-y", `${Math.floor(Math.random() * 100)}%`);
-        element.style.setProperty("--tile-shade", (Math.random() * 0.07).toFixed(3));
+        const tile: Tile = { color, element, face: document.createElement("div") };
 
-        // dents: 2 - 5 tiny shallow chips in the edges, each in a random place of a random edge
-        // (5 is the number of layers of the mask in Rubiks.css)
-        const dents = 2 + Math.floor(Math.random() * 4);
+        this.decorate(tile);
 
-        for (let i = 1; i <= dents; i += 1) {
-          // not too close to the corners, they are rounded
-          const along = `${(16 + Math.random() * 68).toFixed(1)}%`;
-
-          const edge = Math.random() < 0.5 ? "0%" : "100%";
-
-          const horizontal = Math.random() < 0.5;
-
-          // percent of the tile: longer along the edge (2.5 - 6), shallow into the tile (1 - 2.2)
-          const long = `${(2.5 + Math.random() * 3.5).toFixed(2)}%`;
-
-          const deep = `${(1 + Math.random() * 1.2).toFixed(2)}%`;
-
-          element.style.setProperty(`--dent-${i}-x`, horizontal ? along : edge);
-          element.style.setProperty(`--dent-${i}-y`, horizontal ? edge : along);
-          element.style.setProperty(`--dent-${i}-rx`, horizontal ? long : deep);
-          element.style.setProperty(`--dent-${i}-ry`, horizontal ? deep : long);
-        }
-
-        return { color, element };
+        return tile;
       }),
     );
+  }
+
+  context(tile: Tile): TileContext {
+    return {
+      color: String(map[tile.color]) as TileContext["color"],
+      board: this.name as TileContext["board"],
+      rows: this.rows,
+    };
+  }
+
+  /**
+   * Gives the tile a fresh face and lets the current style decorate it.
+   * A new element every time: whatever the previous style left on the old one is gone with it
+   */
+  decorate(tile: Tile) {
+    const face = document.createElement("div");
+
+    face.className = "face";
+
+    tile.element.replaceChildren(face);
+
+    tile.face = face;
+
+    try {
+      this.style?.decorate?.(face, this.context(tile));
+    } catch (e) {
+      // a broken style should not break the game
+      console.log("Matrix.ts: decorate() of the style failed", e);
+    }
+  }
+
+  /**
+   * The player picked another style of the tiles
+   */
+  setStyle(style?: TileStyle) {
+    this.style = style;
+
+    this.iterate((cell) => {
+      if (cell !== BLANK) {
+        this.decorate(cell);
+      }
+
+      return true;
+    });
   }
 
   /**
@@ -185,6 +222,19 @@ class Matrix {
           cell.transform = transform;
 
           cell.element.style.transform = transform;
+
+          // the tile went to another cell (not: the board was resized): the style can react (jiggle...)
+          if (cell.row !== undefined && cell.col !== undefined && (cell.row !== row || cell.col !== col)) {
+            try {
+              this.style?.moved?.(cell.face, { dx: col - cell.col, dy: row - cell.row }, this.context(cell));
+            } catch (e) {
+              console.log("Matrix.ts: moved() of the style failed", e);
+            }
+          }
+
+          cell.row = row;
+
+          cell.col = col;
         }
       }
       return true;

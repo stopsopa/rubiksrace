@@ -14,7 +14,8 @@
     "preprocessor": "node --env-file=.env node_modules/envprocessor/dist/esm/cli.js --maskEnv EXPOSE_EXTRA_ENV_VARIABLES --verbose build/preprocessed.js",
     "build": "/bin/bash build.sh",
     "bundle": "esbuild pages/rubiksrace/leaderboard.entry.tsx --bundle --format=esm --target=es2020 --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --outdir=build --entry-names=[name].bundle --minify",
-    "bundle:watch": "esbuild pages/rubiksrace/leaderboard.entry.tsx --bundle --format=esm --target=es2020 --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --outdir=build --entry-names=[name].bundle --watch"
+    "bundle:watch": "esbuild pages/rubiksrace/leaderboard.entry.tsx --bundle --format=esm --target=es2020 --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --outdir=build --entry-names=[name].bundle --watch",
+    "tiles:check": "node tools/tiles-check.mjs"
   },
   "devDependencies": {
     "@types/canvas-confetti": "^1.9.0",
@@ -24,6 +25,7 @@
     "canvas-confetti": "^1.9.4",
     "esbuild": "^0.28.2",
     "prettier": "^3.10.1",
+    "puppeteer-core": "^25.19.0",
     "typescript": "^7.0.2"
   },
   "dependencies": {

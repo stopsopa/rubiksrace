@@ -8,7 +8,7 @@
 #
 # The solution: all files which import each other are copied to a directory named after the commit
 #
-#     src/libs  src/vendor  src/img  src/*.js   ->   src/<version>/...
+#     src/libs  src/styles  src/vendor  src/img  src/*.js   ->   src/<version>/...
 #
 # and the html files (the only ones with stable urls) are changed to load everything from there.
 # Imports between the files are relative, so they need no change. New deploy = new urls of everything at once.
@@ -71,7 +71,7 @@ rm -rf "${TARGET}"
 
 mkdir -p "${TARGET}"
 
-cp -R src/libs src/vendor src/img "${TARGET}/"
+cp -R src/libs src/styles src/vendor src/img "${TARGET}/"
 
 cp src/*.js "${TARGET}/"
 

@@ -161,6 +161,15 @@ pnpm run preprocessor
       description: `generate build/preprocessed.js: env vars from .env exposed to the browser (mask: EXPOSE_EXTRA_ENV_VARIABLES)`,
       confirm: false,
     },
+    [`tiles check`]: {
+      command: `
+set -e
+export NODE_OPTIONS=""
+pnpm run transpile
+pnpm run tiles:check "\${@}"
+`,
+      description: `check styles of the tiles (src/styles) in a real browser and save pictures of them to var/tiles-check. Arguments: names of the styles, none = all. See PLUGIN_LIKE_STYLES.md`,
+    },
     [`style:check`]: {
       command: `
 set -e

@@ -1,0 +1,137 @@
+/**
+ * Metallic: plates of anodized, brushed metal in the colour of the tile.
+ * Fine horizontal brushing lines, one narrow diagonal reflection, machined bevel around the edge
+ * (light from the top left, so the top and left edges are bright, the bottom and right ones dark).
+ * What is random for each tile (place of the reflection, part of the brushing) is set in index.ts (decorate()).
+ */
+
+/* ---- shades of the metals. Anodized colours are a bit deeper than plain paint, but each one stays
+     the obvious colour of the game:
+       white  = bare steel / aluminium: cold light grey, no yellow in it at all
+       yellow = gold: pure warm yellow
+       orange = copper: clearly orange, darker and redder than the gold, much lighter than the red */
+.rubiks[data-style="metallic"] [data-color="RED"] {
+  --tile-color: #c20d22;
+}
+.rubiks[data-style="metallic"] [data-color="ORANGE"] {
+  --tile-color: #ee7d1c;
+}
+.rubiks[data-style="metallic"] [data-color="YELLOW"] {
+  --tile-color: #f7d500;
+}
+.rubiks[data-style="metallic"] [data-color="WHITE"] {
+  --tile-color: #e6eaef;
+}
+.rubiks[data-style="metallic"] [data-color="GREEN"] {
+  --tile-color: #2f9a2c;
+}
+.rubiks[data-style="metallic"] [data-color="BLUE"] {
+  --tile-color: #2f5fc4;
+}
+
+.rubiks[data-style="metallic"] .face {
+  /* width of the bevel: part of the tile, but never thinner than 1px (the smallest tiles have about 30px) */
+  --metal-bevel: max(1px, calc(var(--tile-size) * 0.04));
+
+  background-color: var(--tile-color);
+  /* ---- layers from the top:
+       1. the reflection: narrow bright band going diagonally through the plate, with a hard core and soft sides.
+          Where it is (--metal-band, percent of the diagonal) is random for each tile, set in index.ts
+       2. second, much weaker and wider reflection, always a bit behind the first one
+       3. brushing: thin horizontal lighter and darker lines. A bitmap drawn once in index.ts (--metal-brush).
+          Before it is ready (or if it fails) the lines come from the plain gradients of layers 4 and 5
+       4. and 5. two sets of 1px horizontal lines with different spacing: the finest scratches,
+          they stay visible also on the smallest tiles where the bitmap gets too small to be seen
+       6. the sheet is not perfectly flat: lighter at the top, darker at the bottom, a soft light stripe in the middle
+          (this is what makes it look like metal and not like paint) */
+  background-image:
+    linear-gradient(
+      115deg,
+      rgb(255 255 255 / 0) calc(var(--metal-band, 40%) - 9%),
+      rgb(255 255 255 / 0.22) calc(var(--metal-band, 40%) - 2.8%),
+      rgb(255 255 255 / 0.62) calc(var(--metal-band, 40%) - 1.8%),
+      rgb(255 255 255 / 0.62) calc(var(--metal-band, 40%) + 1.8%),
+      rgb(255 255 255 / 0.22) calc(var(--metal-band, 40%) + 2.8%),
+      rgb(255 255 255 / 0) calc(var(--metal-band, 40%) + 9%)
+    ),
+    linear-gradient(
+      115deg,
+      rgb(255 255 255 / 0) calc(var(--metal-band, 40%) + 14%),
+      rgb(255 255 255 / 0.15) calc(var(--metal-band, 40%) + 19%),
+      rgb(255 255 255 / 0) calc(var(--metal-band, 40%) + 24%)
+    ),
+    var(--metal-brush, none),
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.09) 0 1px, rgb(255 255 255 / 0) 1px 3px),
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.1) 0 1px, rgb(0 0 0 / 0) 1px 7px),
+    linear-gradient(180deg, rgb(255 255 255 / 0.2), rgb(0 0 0 / 0.1) 38%, rgb(255 255 255 / 0.1) 56%, rgb(0 0 0 / 0.26));
+  /* the bitmap of the brushing is stretched to be much wider than the tile (long lines) and never repeated,
+     each tile shows a different part of it (--metal-x / --metal-y, random, set in index.ts) */
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat, repeat, no-repeat;
+  background-size:
+    auto,
+    auto,
+    400% 250%,
+    auto,
+    auto,
+    auto;
+  background-position:
+    0 0,
+    0 0,
+    var(--metal-x, 0%) var(--metal-y, 0%),
+    0 0,
+    0 0,
+    0 0;
+  /* machined plate: corners only slightly rounded */
+  border-radius: calc(var(--tile-size) * 0.07);
+  /* ---- the bevel: edge cut at an angle by a machine, so it is a hard, even band (no blur).
+     Top and left sides catch the light, bottom and right ones are in the shadow.
+     Then a thin dark line around everything, so the plates are separated also where two of one colour touch */
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.3),
+    inset var(--metal-bevel) var(--metal-bevel) 0 rgb(255 255 255 / 0.5),
+    inset calc(var(--metal-bevel) * -1) calc(var(--metal-bevel) * -1) 0 rgb(0 0 0 / 0.42);
+}
+
+/* ---- line between the bevel and the flat top of the plate: thin dark groove on the top / left (under the bright bevel)
+     and thin bright one on the bottom / right (above the dark bevel). It makes the bevel look cut, not painted */
+.rubiks[data-style="metallic"] .face::after {
+  content: "";
+  position: absolute;
+  inset: var(--metal-bevel);
+  border-radius: calc(var(--tile-size) * 0.04);
+  box-shadow:
+    inset 1px 1px 0 rgb(0 0 0 / 0.22),
+    inset -1px -1px 0 rgb(255 255 255 / 0.3);
+  pointer-events: none;
+}
+
+/* ---- steel is the only metal here without a colour, so it gets more contrast: stronger shading of the sheet
+     would make it grey, instead its reflection is a touch darker at the sides (cold blue-grey), like polished aluminium */
+.rubiks[data-style="metallic"] [data-color="WHITE"] .face {
+  background-image:
+    linear-gradient(
+      115deg,
+      rgb(255 255 255 / 0) calc(var(--metal-band, 40%) - 9%),
+      rgb(255 255 255 / 0.5) calc(var(--metal-band, 40%) - 2.8%),
+      rgb(255 255 255 / 1) calc(var(--metal-band, 40%) - 1.8%),
+      rgb(255 255 255 / 1) calc(var(--metal-band, 40%) + 1.8%),
+      rgb(255 255 255 / 0.5) calc(var(--metal-band, 40%) + 2.8%),
+      rgb(255 255 255 / 0) calc(var(--metal-band, 40%) + 9%)
+    ),
+    linear-gradient(
+      115deg,
+      rgb(255 255 255 / 0) calc(var(--metal-band, 40%) + 14%),
+      rgb(255 255 255 / 0.5) calc(var(--metal-band, 40%) + 19%),
+      rgb(255 255 255 / 0) calc(var(--metal-band, 40%) + 24%)
+    ),
+    var(--metal-brush, none),
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.2) 0 1px, rgb(255 255 255 / 0) 1px 3px),
+    repeating-linear-gradient(0deg, rgb(40 55 80 / 0.1) 0 1px, rgb(40 55 80 / 0) 1px 7px),
+    linear-gradient(
+      180deg,
+      rgb(255 255 255 / 0.3),
+      rgb(60 80 110 / 0.14) 38%,
+      rgb(255 255 255 / 0.2) 56%,
+      rgb(60 80 110 / 0.24)
+    );
+}

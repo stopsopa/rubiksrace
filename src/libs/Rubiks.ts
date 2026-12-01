@@ -31,7 +31,11 @@ import dragRotate from "./dragRotate.ts";
 
 import Background from "./Background.ts";
 
-import tileTexture from "./tileTexture.ts";
+import loadStyle from "../styles/loader.ts";
+
+import { DEFAULT_STYLE, isStyleName, label as styleLabel, styles, type StyleName } from "../styles/list.ts";
+
+import type { TileStyle } from "../styles/types.ts";
 
 import vanillaTabs from "../vendor/vanilla-tabs.ts";
 
@@ -138,8 +142,11 @@ class Rubiks {
   duration: string = DEFAULT_DURATION;
   // account of the player (only when opt.account is given): when ready the leaderboard shows what is kept there
   account: AccountState = { ready: false, loading: false };
-  // decorations of the tiles which can be turned off in the menu (they cost a lot when the tiles move)
-  look: { texture: boolean; dents: boolean } = { texture: true, dents: true };
+  // style of the tiles picked in the menu: name of a directory in src/styles, and what was loaded from it
+  styleName: StyleName = DEFAULT_STYLE;
+  tileStyle?: TileStyle;
+  // what mount() of the current style asked to call when another style is picked
+  unmountStyle?: () => void;
   // decoration: bricks slowly falling behind the boards
   background: Background;
   // which player the menu / win dialog is turned to: player1 sits at the bottom (dialog as usual),
@@ -237,17 +244,13 @@ class Rubiks {
               <!-- not a part of gcp-css: own component, buttons are generated in Rubiks.ts from easings.ts -->
               <div class="easings no-gcp-css" role="radiogroup" aria-label="Easing"></div>
               <h2>Look</h2>
-              <p>Everything here is only decoration. Turn it off when the game doesn't move smoothly.</p>
-              <!-- one wrapper for the whole group: input, label, helper-text repeated (see css/gcp-css.css) -->
+              <p>Everything here is only decoration.</p>
+              <div class="input-wrapper">
+                <select id="rubiks-style" class="style" name="style"></select>
+                <label for="rubiks-style">Style of the tiles</label>
+                <div class="helper-text">"Plain" is the fastest one, for when the game doesn't move smoothly.</div>
+              </div>
               <div class="checkbox-wrapper">
-                <input type="checkbox" id="rubiks-texture" class="look-switch" name="texture" />
-                <label for="rubiks-texture">Ceramic tiles</label>
-                <div class="helper-text">Glaze, tiny dots and shading of the tiles.</div>
-
-                <input type="checkbox" id="rubiks-dents" class="look-switch" name="dents" />
-                <label for="rubiks-dents">Dents</label>
-                <div class="helper-text">Small chips in the edges of the tiles.</div>
-
                 <input type="checkbox" id="rubiks-background" class="background-switch" />
                 <label for="rubiks-background">Animated background</label>
                 <div class="helper-text">Bricks slowly drifting behind the boards.</div>
@@ -343,20 +346,31 @@ class Rubiks {
 
     this.renderAccount();
 
-    // noise of the ceramic tiles drawn once into bitmaps (a moment later the tiles switch to them by themselves)
     this.parent.classList.add("rubiks");
 
-    tileTexture(this.parent);
+    // style of the tiles: list in the menu comes from src/styles/list.ts (names of the directories)
+    {
+      const select = q<HTMLSelectElement>(this.parent, `select.style`);
+
+      styles.forEach((name) => {
+        const option = document.createElement("option");
+
+        option.value = name;
+
+        option.textContent = styleLabel(name);
+
+        select.appendChild(option);
+      });
+
+      const stored = this.opt.stateGet("style");
+
+      this.setStyle(isStyleName(stored) ? stored : DEFAULT_STYLE);
+    }
 
     this.background = new Background(this.parent);
 
     // on by default, can be turned off in the menu
     this.background.setEnabled(this.opt.stateGet("background") !== "off");
-
-    // the same with the decorations of the tiles
-    this.setLook("texture", this.opt.stateGet("texture") !== "off");
-
-    this.setLook("dents", this.opt.stateGet("dents") !== "off");
 
     // size of the board
     this.rows = DEFAULT_SIZE;
@@ -531,6 +545,9 @@ class Rubiks {
       this.checkPlayer1();
     });
 
+    // new tiles in the style picked by the player (nothing to do when it is not loaded yet: setStyle() will do it)
+    [this.mt, this.mm, this.mb].forEach((matrix) => matrix.setStyle(this.tileStyle));
+
     const { internalEvent, unmountEvent } = resizeEvent(this.parent, () => this.layout());
 
     this.resizeEvent = internalEvent;
@@ -658,24 +675,22 @@ class Rubiks {
       const event = (e: Event) => {
         const target = e.target as HTMLSelectElement;
 
-        if (target.matches(`input.look-switch`)) {
-          const input = target as unknown as HTMLInputElement;
-
-          if (input.name === "texture" || input.name === "dents") {
-            this.setLook(input.name, input.checked);
-
-            this.opt.stateSet(input.name, input.checked ? "on" : "off");
-          }
-
-          return;
-        }
-
         if (target.matches(`input.background-switch`)) {
           const enabled = (target as unknown as HTMLInputElement).checked;
 
           this.background.setEnabled(enabled);
 
           this.opt.stateSet("background", enabled ? "on" : "off");
+
+          return;
+        }
+
+        if (target.matches(`select.style`)) {
+          if (isStyleName(target.value)) {
+            this.opt.stateSet("style", target.value);
+
+            this.setStyle(target.value);
+          }
 
           return;
         }
@@ -825,13 +840,47 @@ class Rubiks {
   }
 
   /**
-   * Turns one of the decorations of the tiles on / off: "texture" (ceramic look) or "dents" (chips in the edges).
-   * They are pure css (see "ceramic look" and "dents" in Rubiks.css), turned off by a class on the main element
+   * Changes the style of the tiles: loads it from src/styles/<name>/ (only the first time) and lets it decorate all tiles.
+   * Until it is loaded (and when it can't be loaded) the tiles are plain.
    */
-  setLook(what: "texture" | "dents", enabled: boolean) {
-    this.look[what] = enabled;
+  async setStyle(name: StyleName) {
+    this.styleName = name;
 
-    this.parent.classList.toggle(`no-${what}`, !enabled);
+    let style: TileStyle;
+
+    try {
+      style = await loadStyle(name);
+    } catch (e) {
+      console.log(`Rubiks.ts setStyle() error: style >${name}< can't be loaded`, e);
+
+      return;
+    }
+
+    // the player picked something else while this one was loading
+    if (this.styleName !== name) {
+      return;
+    }
+
+    this.unmountStyle?.();
+
+    this.unmountStyle = undefined;
+
+    // css of the style works only under .rubiks[data-style="<name>"]
+    this.parent.dataset.style = name;
+
+    try {
+      const unmount = await style.mount?.(this.parent);
+
+      if (typeof unmount === "function") {
+        this.unmountStyle = unmount;
+      }
+    } catch (e) {
+      console.log(`Rubiks.ts setStyle() error: mount() of the style >${name}< failed`, e);
+    }
+
+    this.tileStyle = style;
+
+    [this.mt, this.mm, this.mb].forEach((matrix) => matrix?.setStyle(style));
   }
 
   moveSound(player: Player) {
@@ -1219,9 +1268,7 @@ class Rubiks {
 
     q<HTMLInputElement>(this.parent, `input.background-switch`).checked = this.background.enabled;
 
-    q<HTMLInputElement>(this.parent, `input.look-switch[name="texture"]`).checked = this.look.texture;
-
-    q<HTMLInputElement>(this.parent, `input.look-switch[name="dents"]`).checked = this.look.dents;
+    q<HTMLSelectElement>(this.parent, `select.style`).value = this.styleName;
 
     if (block === "opt") {
       this.renderAccount();

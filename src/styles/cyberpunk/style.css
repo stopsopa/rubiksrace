@@ -1,0 +1,143 @@
+/**
+ * Cyberpunk: dark tech panels lit with neon. Every tile is a small screen:
+ *   - two corners are cut off (top left and bottom right), like on sci-fi panels
+ *   - a bright neon frame goes around the tile
+ *   - inside the frame the panel is dark at the edges and glows with the colour of the tile in the middle
+ *   - thin dark horizontal lines (scanlines) lie over the glow, like on an old monitor
+ *   - a small "circuit" path with a solder point and a short marker bar are drawn in a light colour
+ *
+ * Nothing moves while the tile rests. The only motion is a very short flicker after a move (index.ts, moved()).
+ * What is random for each tile (where the circuit path is) is set in index.ts (decorate()).
+ */
+
+/* ---- neon shades, brighter than the default colours of the game.
+   Set on the face (not on the tile), under an own name:
+     --neon        the colour itself (frame, glow)
+     --neon-hot    the lightest version of it (middle of the glow, circuit lines)
+   The six have to stay obvious: red is a bit pink and far from orange, orange is deep,
+   yellow is pure lemon, white is cold ice blue-white (no yellow in it at all). */
+.rubiks[data-style="cyberpunk"] [data-color="RED"] .face {
+  --neon: #ff1040;
+  --neon-hot: #ff8098;
+}
+.rubiks[data-style="cyberpunk"] [data-color="ORANGE"] .face {
+  --neon: #ff7a00;
+  --neon-hot: #ffb866;
+}
+.rubiks[data-style="cyberpunk"] [data-color="YELLOW"] .face {
+  --neon: #fff200;
+  --neon-hot: #fffcb0;
+}
+.rubiks[data-style="cyberpunk"] [data-color="WHITE"] .face {
+  --neon: #e4f4ff;
+  --neon-hot: #ffffff;
+}
+.rubiks[data-style="cyberpunk"] [data-color="GREEN"] .face {
+  --neon: #1dff4f;
+  --neon-hot: #a8ffba;
+}
+.rubiks[data-style="cyberpunk"] [data-color="BLUE"] .face {
+  --neon: #1f6bff;
+  --neon-hot: #8fb8ff;
+}
+
+.rubiks[data-style="cyberpunk"] .face {
+  --neon: var(--tile-color);
+  --neon-hot: #ffffff;
+  /* how much of the corner is cut off */
+  --cut: 17%;
+  /* thickness of the neon frame: grows with the tile, never thinner than 1.5px */
+  --frame: max(1.5px, calc(var(--tile-size) * 0.035));
+
+  /* the face itself is the neon frame: a flat bright shape with two corners cut off.
+     The dark panel (::before) lies on it and leaves only a thin rim visible */
+  border-radius: 0;
+  background-color: var(--neon);
+  /* the rim is a bit lighter at the top left, like a tube which is brighter at one end */
+  background-image: linear-gradient(135deg, var(--neon-hot), var(--neon) 45%);
+  clip-path: polygon(
+    var(--cut) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+}
+
+/* ---- the panel: everything inside the frame, the same shape with the same cut corners.
+   Layers from the top:
+     1. scanlines: thin dark horizontal lines, repeated every few pixels
+     2. the glow: big soft spot of the neon colour, lightest in the middle, it fills most of the tile
+        (this is what tells the player the colour at a glance)
+     3. the dark panel under the glow: almost black, with a little of the neon colour in it
+   The inner shadows draw the light of the frame falling on the panel, and a darker bottom */
+.rubiks[data-style="cyberpunk"] .face::before {
+  content: "";
+  position: absolute;
+  inset: var(--frame);
+  clip-path: polygon(
+    var(--cut) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+  background-color: color-mix(in srgb, var(--neon) 22%, #05060c);
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      rgb(0 0 0 / 0) 0,
+      rgb(0 0 0 / 0) calc(max(3px, var(--tile-size) * 0.055) - max(1px, var(--tile-size) * 0.014)),
+      rgb(0 0 10 / 0.42) calc(max(3px, var(--tile-size) * 0.055) - max(1px, var(--tile-size) * 0.014)),
+      rgb(0 0 10 / 0.42) max(3px, calc(var(--tile-size) * 0.055))
+    ),
+    radial-gradient(
+      ellipse 62% 62% at 50% 50%,
+      var(--neon-hot) 0%,
+      var(--neon) 38%,
+      color-mix(in srgb, var(--neon) 55%, transparent) 72%,
+      transparent 100%
+    );
+  box-shadow:
+    inset 0 0 calc(var(--tile-size) * 0.1) color-mix(in srgb, var(--neon) 70%, transparent),
+    inset 0 calc(var(--tile-size) * -0.05) calc(var(--tile-size) * 0.09) rgb(0 0 0 / 0.35);
+}
+
+/* ---- circuit accent, drawn above the panel with a few small gradients (no extra elements):
+     1. a solder point: small light dot at the end of the path
+     2. a horizontal track going from the left edge to the dot
+     3. a short track going from the dot down to the bottom edge
+     4. a marker bar in the top right corner, like a label on a device
+   --circuit-x / --circuit-y say where the dot is (percent of the tile, random, set in index.ts) */
+.rubiks[data-style="cyberpunk"] .face::after {
+  content: "";
+  position: absolute;
+  inset: var(--frame);
+  --line: max(1px, calc(var(--tile-size) * 0.016));
+  --dot: max(1.5px, calc(var(--tile-size) * 0.035));
+  --x: var(--circuit-x, 34%);
+  --y: var(--circuit-y, 78%);
+  opacity: 0.85;
+  background-repeat: no-repeat;
+  background-image:
+    radial-gradient(
+      circle at var(--x) var(--y),
+      var(--neon-hot) 0,
+      var(--neon-hot) var(--dot),
+      transparent calc(var(--dot) + 1px)
+    ),
+    linear-gradient(var(--neon-hot), var(--neon-hot)), linear-gradient(var(--neon-hot), var(--neon-hot)),
+    linear-gradient(var(--neon-hot), var(--neon-hot));
+  background-size:
+    100% 100%,
+    var(--x) var(--line),
+    var(--line) calc(100% - var(--y)),
+    22% max(2px, calc(var(--tile-size) * 0.03));
+  background-position:
+    0 0,
+    0 calc(var(--y) - var(--line) / 2),
+    calc(var(--x) - var(--line) / 2) 100%,
+    90% 9%;
+}

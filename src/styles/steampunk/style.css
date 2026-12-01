@@ -1,0 +1,134 @@
+/**
+ * Steampunk: a piece of Victorian machinery. Every tile is a brass frame with four rivets in the corners,
+ * holding a big, slightly domed panel of glossy enamel in the colour of the tile.
+ * Everything is drawn with gradients on two things: the face (the brass) and its ::before (the enamel).
+ * Nothing moves: the tile is drawn once. Where the patina sits is random for each tile (index.ts).
+ */
+
+/* ---- colours of the enamel. The frame is yellowish-brown, so:
+     yellow is a cold lemon (far from the brass), orange is deep and reddish (far from yellow and from the brass),
+     white is cold porcelain (not cream), red is a dark ruby (far from orange) */
+.rubiks[data-style="steampunk"] [data-color="RED"] {
+  --tile-color: #c20a22;
+}
+.rubiks[data-style="steampunk"] [data-color="ORANGE"] {
+  --tile-color: #f56a0a;
+}
+.rubiks[data-style="steampunk"] [data-color="YELLOW"] {
+  --tile-color: #ffe600;
+}
+.rubiks[data-style="steampunk"] [data-color="WHITE"] {
+  --tile-color: #f7fafd;
+}
+.rubiks[data-style="steampunk"] [data-color="GREEN"] {
+  --tile-color: #2f9e35;
+}
+.rubiks[data-style="steampunk"] [data-color="BLUE"] {
+  --tile-color: #2f5fc4;
+}
+
+/* ---- the brass frame (the face itself). Layers from the top:
+     1-4. four rivets, one in each corner: a small dome with a light spot and a dark ring around it
+     5.   patina: a soft greenish stain, in a different place on every tile (--patina-x / --patina-y)
+     6.   warm sheen: a light band going across the brass
+     7.   the brass itself: lighter in the top left corner, dark bronze in the bottom right one */
+.rubiks[data-style="steampunk"] .face {
+  /* one rivet: its picture is a small square (--rivet), the dome fills it */
+  --rivet: radial-gradient(
+    closest-side,
+    #fff3c4 0%,
+    #e0bd68 22%,
+    #8f6b2a 58%,
+    #3d2a0c 72%,
+    rgb(20 12 0 / 0.55) 80%,
+    rgb(20 12 0 / 0) 100%
+  );
+  background-color: #8a682c;
+  background-image:
+    var(--rivet), var(--rivet), var(--rivet), var(--rivet),
+    radial-gradient(
+      ellipse 60% 60% at var(--patina-x, 80%) var(--patina-y, 85%),
+      rgb(52 120 100 / var(--patina, 0.35)),
+      rgb(52 120 100 / 0) 100%
+    ),
+    linear-gradient(135deg, rgb(255 236 170 / 0) 30%, rgb(255 236 170 / 0.45) 42%, rgb(255 236 170 / 0) 55%),
+    linear-gradient(135deg, #d8b462 0%, #a47c36 45%, #5e4317 100%);
+  background-repeat: no-repeat;
+  /* rivets are 11% of the tile, their centres are 10% from the edges */
+  background-size:
+    11% 11%,
+    11% 11%,
+    11% 11%,
+    11% 11%,
+    auto,
+    auto,
+    auto;
+  background-position:
+    5% 5%,
+    95% 5%,
+    5% 95%,
+    95% 95%,
+    0 0,
+    0 0,
+    0 0;
+  border-radius: calc(var(--tile-size) * 0.08);
+  /* edges of the frame: thin dark outline, light rim at the top left, shadow at the bottom right */
+  box-shadow:
+    inset 0 0 0 1px rgb(30 18 0 / 0.7),
+    inset calc(var(--tile-size) * 0.012) calc(var(--tile-size) * 0.012) calc(var(--tile-size) * 0.01)
+      rgb(255 240 190 / 0.55),
+    inset calc(var(--tile-size) * -0.015) calc(var(--tile-size) * -0.015) calc(var(--tile-size) * 0.02)
+      rgb(30 15 0 / 0.55);
+}
+
+/* ---- the enamel panel: takes almost the whole tile. Its corners are bitten out (round cuts),
+     which leaves four brass corners for the rivets. Layers from the top:
+     1.   gloss: a bright soft reflection in the top left part (the enamel is glossy like glass)
+     2.   a small second reflection near the bottom right edge
+     3.   engraved ring in the middle: a very thin dark line with a light line next to it, like on a gauge
+     4-7. shadow which the brass corners drop on the enamel, along each of the four cuts
+     8.   dome: the middle is lighter, the edges are darker, so the panel looks slightly bulged
+     Under all of them: the colour of the tile */
+.rubiks[data-style="steampunk"] .face::before {
+  content: "";
+  position: absolute;
+  inset: 6.5%;
+  border-radius: calc(var(--tile-size) * 0.03);
+  background-color: var(--tile-color);
+  background-image:
+    radial-gradient(ellipse 42% 26% at 36% 20%, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0) 100%),
+    radial-gradient(ellipse 30% 12% at 66% 90%, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 100%),
+    radial-gradient(
+      closest-side,
+      rgb(0 0 0 / 0) 61%,
+      rgb(0 0 0 / 0.22) 63%,
+      rgb(0 0 0 / 0.22) 65%,
+      rgb(255 255 255 / 0.3) 67%,
+      rgb(255 255 255 / 0) 70%
+    ),
+    radial-gradient(18% 18% at 0% 0%, rgb(0 0 0 / 0.6) 88%, rgb(0 0 0 / 0) 118%),
+    radial-gradient(18% 18% at 100% 0%, rgb(0 0 0 / 0.6) 88%, rgb(0 0 0 / 0) 118%),
+    radial-gradient(18% 18% at 0% 100%, rgb(0 0 0 / 0.6) 88%, rgb(0 0 0 / 0) 118%),
+    radial-gradient(18% 18% at 100% 100%, rgb(0 0 0 / 0.6) 88%, rgb(0 0 0 / 0) 118%),
+    radial-gradient(ellipse 75% 75% at 45% 40%, rgb(255 255 255 / 0.14), rgb(0 0 0 / 0) 55%, rgb(0 0 0 / 0.3) 100%);
+  /* the panel sits a bit below the brass: dark line around it and a shadow falling in from the top left */
+  box-shadow:
+    inset 0 0 0 1px rgb(25 14 0 / 0.75),
+    inset calc(var(--tile-size) * 0.02) calc(var(--tile-size) * 0.02) calc(var(--tile-size) * 0.03) rgb(0 0 0 / 0.4),
+    inset calc(var(--tile-size) * -0.01) calc(var(--tile-size) * -0.01) calc(var(--tile-size) * 0.02)
+      rgb(255 255 255 / 0.25);
+  /* the four round cuts in the corners: each layer is a hole in one corner, layers are multiplied
+     (a hole in any of them is a hole) */
+  -webkit-mask-image:
+    radial-gradient(18% 18% at 0% 0%, transparent 96%, #000 100%),
+    radial-gradient(18% 18% at 100% 0%, transparent 96%, #000 100%),
+    radial-gradient(18% 18% at 0% 100%, transparent 96%, #000 100%),
+    radial-gradient(18% 18% at 100% 100%, transparent 96%, #000 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    radial-gradient(18% 18% at 0% 0%, transparent 96%, #000 100%),
+    radial-gradient(18% 18% at 100% 0%, transparent 96%, #000 100%),
+    radial-gradient(18% 18% at 0% 100%, transparent 96%, #000 100%),
+    radial-gradient(18% 18% at 100% 100%, transparent 96%, #000 100%);
+  mask-composite: intersect;
+}

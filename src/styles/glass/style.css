@@ -1,0 +1,126 @@
+/**
+ * Glass: thick slabs of tinted glass lying on the black board, like the "liquid glass" buttons of Apple.
+ * Everything is css (index.ts is empty) and everything is drawn once: gradients, inset shadows and two pseudo-elements.
+ *
+ * There is no real transparency trick here (backdrop-filter is forbidden, it is too slow): the board under
+ * the tiles is always black, so "see-through" is faked. Glass over black looks like this:
+ *   - where the light enters (top left) the slab is darker, you look through it at the black board
+ *   - the light gathers on the opposite side (bottom right) and makes the glass glow there
+ *   - the polished edge catches the light: a thin, very bright line around the slab
+ */
+
+/* ---- shades of the six colours. Each colour has three:
+     --glass        the glass itself
+     --glass-deep   the darker part, where the black board shows through
+     --glass-glow   the bright part, where the light gathers
+   They are a bit more vivid than the default ones, because the dark part and the reflections eat some of the colour.
+   The close pairs are pushed apart on purpose: orange goes towards red-orange (far from yellow), red is a cold crimson
+   (far from orange), yellow is a pure lemon, and white is a cold, milky, almost colourless glass. */
+.rubiks[data-style="glass"] .face {
+  --glass: var(--tile-color);
+  --glass-deep: color-mix(in srgb, var(--glass) 62%, #000);
+  --glass-glow: color-mix(in srgb, var(--glass) 62%, #fff);
+}
+.rubiks[data-style="glass"] [data-color="RED"] .face {
+  --glass: #e3062a;
+  --glass-deep: #8e0019;
+  --glass-glow: #ff4f66;
+}
+.rubiks[data-style="glass"] [data-color="ORANGE"] .face {
+  --glass: #ff7a12;
+  --glass-deep: #b54a00;
+  --glass-glow: #ffab52;
+}
+.rubiks[data-style="glass"] [data-color="YELLOW"] .face {
+  --glass: #ffe600;
+  --glass-deep: #c9ac00;
+  --glass-glow: #fff78a;
+}
+.rubiks[data-style="glass"] [data-color="WHITE"] .face {
+  --glass: #eef2f7;
+  --glass-deep: #aab3c0;
+  --glass-glow: #ffffff;
+}
+.rubiks[data-style="glass"] [data-color="GREEN"] .face {
+  --glass: #2fb42a;
+  --glass-deep: #136d14;
+  --glass-glow: #7be86a;
+}
+.rubiks[data-style="glass"] [data-color="BLUE"] .face {
+  --glass: #2f6fe6;
+  --glass-deep: #123c9c;
+  --glass-glow: #6fa8ff;
+}
+
+.rubiks[data-style="glass"] .face {
+  /* corners much rounder than the default: a slab of glass has soft, melted corners */
+  border-radius: calc(var(--tile-size) * 0.2);
+  background-color: var(--glass);
+  /* ---- the body of the glass. Layers from the top:
+       1. the light which went through the slab and gathers in the bottom right part (the glow)
+       2. the slab itself: darker where the light enters (top left), full colour from the middle */
+  background-image:
+    radial-gradient(ellipse 95% 75% at 72% 100%, var(--glass-glow), transparent 72%),
+    linear-gradient(155deg, var(--glass-deep), var(--glass) 58%);
+  /* ---- the edges, all drawn inside the tile. From the top:
+       1. hairline of light all around: the polished edge
+       2. light falling on the top edge (soft, a bit wider)
+       3. gentle shadow at the bottom: the slab is thick and its lower side is turned away from the light
+       4. soft dark frame: the sides of the slab bend the view, so the glass looks deeper near the edges */
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.22),
+    inset 0 calc(var(--tile-size) * 0.03) calc(var(--tile-size) * 0.04) rgb(255 255 255 / 0.4),
+    inset 0 calc(var(--tile-size) * -0.035) calc(var(--tile-size) * 0.05) rgb(0 0 0 / 0.3),
+    inset 0 0 calc(var(--tile-size) * 0.14) rgb(0 0 0 / 0.22);
+}
+
+/* ---- the rim light: a thin ring exactly on the edge of the slab, very bright in the top left corner,
+     fading to nothing on the sides and coming back (weaker) in the bottom right corner, where the light leaves the glass.
+     It is a gradient painted on the whole face and then cut with a mask to leave only the ring
+     (the "padding" is the thickness of the ring: about 3% of the tile, never thinner than 1px). */
+.rubiks[data-style="glass"] .face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border-radius: inherit;
+  padding: max(1px, calc(var(--tile-size) * 0.028));
+  background-image: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.95),
+    rgb(255 255 255 / 0.35) 22%,
+    rgb(255 255 255 / 0) 45%,
+    rgb(255 255 255 / 0) 62%,
+    rgb(255 255 255 / 0.3) 82%,
+    rgb(255 255 255 / 0.75)
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* ---- the inner highlight: reflection of the sky in the top of the slab. A soft, wide spot of light
+     hanging just under the top edge, strongest at its top, with no hard border anywhere
+     and gone before the middle of the tile. */
+.rubiks[data-style="glass"] .face::after {
+  content: "";
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  top: 5%;
+  height: 46%;
+  /* top corners follow the corners of the slab */
+  border-radius: calc(var(--tile-size) * 0.16) calc(var(--tile-size) * 0.16) 50% 50%;
+  background-image: radial-gradient(
+    ellipse 62% 100% at 50% 0%,
+    rgb(255 255 255 / 0.5),
+    rgb(255 255 255 / 0.16) 55%,
+    rgb(255 255 255 / 0) 100%
+  );
+  pointer-events: none;
+}

@@ -1,0 +1,110 @@
+/**
+ * Slime: every tile is a wet, glossy blob of slime in the colour of the tile.
+ * The outline of each blob is a bit different, and there are one or two small air bubbles inside.
+ * What is random for each tile is set in index.ts (decorate()), the jiggle after a move is there too (moved()).
+ */
+
+.rubiks[data-style="slime"] .face {
+  /* ---- the blob: irregular outline, different on every tile.
+     Eight radii (four horizontal / four vertical) are random, set in index.ts.
+     They are in percent of the tile, so the shape is the same on a small and on a big tile */
+  border-radius: var(--slime-r1, 42%) var(--slime-r2, 38%) var(--slime-r3, 44%) var(--slime-r4, 36%) /
+    var(--slime-r5, 38%) var(--slime-r6, 44%) var(--slime-r7, 36%) var(--slime-r8, 42%);
+
+  /* ---- the body of the slime, drawn above the colour of the tile (var(--tile-color)).
+     Layers from the top:
+       1. first air bubble: thin light ring with a darker inside (place and size random, set in index.ts)
+       2. second air bubble (size 0 = no bubble, half of the tiles have only one)
+       3. light coming through the slime: soft glow in the bottom right part, opposite to the highlight
+       4. the slime is thicker in the middle and thinner at the edge: darker, see-through rim around the blob
+     Everything is white or black with some transparency, so the colour of the tile stays the same colour */
+  background-color: var(--tile-color);
+  background-image:
+    radial-gradient(
+      circle var(--slime-b1-r, 0px) at var(--slime-b1-x, 70%) var(--slime-b1-y, 68%),
+      rgb(0 0 0 / 0.1) 0 62%,
+      rgb(255 255 255 / 0.6) 72% 88%,
+      rgb(255 255 255 / 0) 100%
+    ),
+    radial-gradient(
+      circle var(--slime-b2-r, 0px) at var(--slime-b2-x, 30%) var(--slime-b2-y, 75%),
+      rgb(0 0 0 / 0.1) 0 62%,
+      rgb(255 255 255 / 0.6) 72% 88%,
+      rgb(255 255 255 / 0) 100%
+    ),
+    radial-gradient(ellipse 55% 45% at 68% 76%, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 70%),
+    radial-gradient(ellipse 72% 72% at 46% 44%, rgb(0 0 0 / 0) 55%, rgb(0 0 0 / 0.26) 100%);
+
+  /* edge of the blob: thin dark outline, wet light rim at the top left, deep shadow at the bottom right */
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.18),
+    inset calc(var(--tile-size) * 0.03) calc(var(--tile-size) * 0.035) calc(var(--tile-size) * 0.05)
+      rgb(255 255 255 / 0.3),
+    inset calc(var(--tile-size) * -0.04) calc(var(--tile-size) * -0.06) calc(var(--tile-size) * 0.1) rgb(0 0 0 / 0.3);
+}
+
+/* ---- the wet highlight: long, bright, a bit tilted streak of light in the top left part.
+   Hard at the top and fading down: that is what makes the blob look wet and not matt */
+.rubiks[data-style="slime"] .face::before {
+  content: "";
+  position: absolute;
+  left: 15%;
+  top: 11%;
+  width: 40%;
+  height: 20%;
+  border-radius: 50%;
+  background-image: linear-gradient(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.12));
+  transform: rotate(var(--slime-shine, -26deg));
+}
+
+/* ---- second, tiny highlight: a round drop of light next to the streak */
+.rubiks[data-style="slime"] .face::after {
+  content: "";
+  position: absolute;
+  left: 60%;
+  top: 17%;
+  width: 9%;
+  height: 9%;
+  border-radius: 50%;
+  background-color: rgb(255 255 255 / 0.8);
+}
+
+/* ---- colours: slime is a bit see-through, so the darker rim would make white look grey and yellow look like orange.
+   White gets a weaker, cool (bluish) rim, yellow stays lemon, orange is pushed a bit towards red-orange,
+   so the three stay easy to tell apart */
+.rubiks[data-style="slime"] [data-color="WHITE"] .face {
+  --tile-color: #fbfdff;
+  background-image:
+    radial-gradient(
+      circle var(--slime-b1-r, 0px) at var(--slime-b1-x, 70%) var(--slime-b1-y, 68%),
+      rgb(60 90 130 / 0.14) 0 62%,
+      rgb(255 255 255 / 0.9) 72% 88%,
+      rgb(255 255 255 / 0) 100%
+    ),
+    radial-gradient(
+      circle var(--slime-b2-r, 0px) at var(--slime-b2-x, 30%) var(--slime-b2-y, 75%),
+      rgb(60 90 130 / 0.14) 0 62%,
+      rgb(255 255 255 / 0.9) 72% 88%,
+      rgb(255 255 255 / 0) 100%
+    ),
+    radial-gradient(ellipse 72% 72% at 46% 44%, rgb(60 90 130 / 0) 55%, rgb(60 90 130 / 0.2) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgb(40 60 90 / 0.2),
+    inset calc(var(--tile-size) * -0.04) calc(var(--tile-size) * -0.06) calc(var(--tile-size) * 0.1)
+      rgb(60 90 130 / 0.28);
+}
+/* on white the highlight can't be whiter than the slime: it is shown with a soft bluish shadow under the streak */
+.rubiks[data-style="slime"] [data-color="WHITE"] .face::before {
+  background-image: linear-gradient(rgb(255 255 255 / 1), rgb(255 255 255 / 0.4));
+  box-shadow: 0 calc(var(--tile-size) * 0.02) calc(var(--tile-size) * 0.03) rgb(60 90 130 / 0.28);
+}
+.rubiks[data-style="slime"] [data-color="WHITE"] .face::after {
+  background-color: rgb(255 255 255 / 1);
+  box-shadow: 0 calc(var(--tile-size) * 0.01) calc(var(--tile-size) * 0.02) rgb(60 90 130 / 0.3);
+}
+.rubiks[data-style="slime"] [data-color="YELLOW"] .face {
+  --tile-color: #ffee00;
+}
+.rubiks[data-style="slime"] [data-color="ORANGE"] .face {
+  --tile-color: #f58220;
+}

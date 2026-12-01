@@ -1,16 +1,16 @@
 /**
  * Pictures of the noise used by the ceramic look of the tiles (tiny black dots and soft darker stains),
- * drawn ONCE into ordinary bitmaps when the game starts.
+ * drawn ONCE into ordinary bitmaps when the style is picked.
  *
- * In css (Rubiks.css, "ceramic look") the same noise is defined as svg with a filter (feTurbulence). It needs no file,
- * but it is not a picture: the browser calculates the filter again every time it draws a tile with it, which was
- * the biggest cost left in every move. A bitmap is calculated once, and drawing it later is a plain copy.
+ * In style.css (next to this file) the same noise is defined as svg with a filter (feTurbulence). It needs no file,
+ * but it is not a picture: the browser calculates the filter again every time it draws a tile with it.
+ * A bitmap is calculated once, and drawing it later is a plain copy.
  * It works like shipping png files, only without the files: they are made from the same svg already present in the css,
  * so there is one definition of the look.
  *
  * How it is connected: the css uses  var(--tile-specks, <the svg>)  and  var(--tile-stains, <the svg>).
  * This function sets those two variables to the bitmaps. If anything fails (or before it is ready) the variables
- * are not set and the css simply keeps using the svg: slower, but it looks the same.
+ * are not set and the css simply keeps using the svg: a bit slower, but it looks the same.
  */
 
 // bitmaps are stretched over tiles of any size (see background-size in Rubiks.css), so they have to be big enough
@@ -37,7 +37,7 @@ function load(url: string): Promise<HTMLImageElement> {
 
     image.onload = () => resolve(image);
 
-    image.onerror = () => reject(new Error("tileTexture.ts error: svg of the noise can't be loaded as an image"));
+    image.onerror = () => reject(new Error("texture.ts error: svg of the noise can't be loaded as an image"));
 
     image.src = url;
   });
@@ -53,7 +53,7 @@ async function toBitmapUrl(svgUrl: string, size: number): Promise<string> {
   const ctx = canvas.getContext("2d");
 
   if (!ctx) {
-    throw new Error("tileTexture.ts error: canvas is not available");
+    throw new Error("texture.ts error: canvas is not available");
   }
 
   ctx.drawImage(image, 0, 0, size, size);
@@ -61,7 +61,7 @@ async function toBitmapUrl(svgUrl: string, size: number): Promise<string> {
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
 
   if (!blob) {
-    throw new Error("tileTexture.ts error: bitmap can't be created");
+    throw new Error("texture.ts error: bitmap can't be created");
   }
 
   return URL.createObjectURL(blob);
@@ -72,7 +72,7 @@ async function toBitmapUrl(svgUrl: string, size: number): Promise<string> {
  *                  and the bitmaps are set on it
  * @returns true when the bitmaps are in use, false when the css stays with the svg
  */
-export default async function tileTexture(element: HTMLElement): Promise<boolean> {
+export default async function texture(element: HTMLElement): Promise<boolean> {
   try {
     const style = window.getComputedStyle(element);
 
@@ -82,7 +82,7 @@ export default async function tileTexture(element: HTMLElement): Promise<boolean
       const svgUrl = urlFromCss(style.getPropertyValue(source));
 
       if (!svgUrl) {
-        throw new Error(`tileTexture.ts error: css variable ${source} is not defined`);
+        throw new Error(`texture.ts error: css variable ${source} is not defined`);
       }
 
       // --tile-specks-svg -> --tile-specks
@@ -94,7 +94,7 @@ export default async function tileTexture(element: HTMLElement): Promise<boolean
 
     return true;
   } catch (e) {
-    console.log("tileTexture.ts: staying with the svg noise", e);
+    console.log("texture.ts: staying with the svg noise", e);
 
     return false;
   }

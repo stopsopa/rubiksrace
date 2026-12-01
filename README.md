@@ -27,6 +27,8 @@ I thought I can build it in reasonable amount of time and it worked as planned.
 
 # dev notes
 
+All documents of the project and what each is for: [PLAN.md](PLAN.md).
+
 Requirements: node (version in [.tool-versions](.tool-versions), at least 22.18), [pnpm](https://pnpm.io/), optionally [xx](https://github.com/stopsopa/xx)
 
 ```sh
@@ -102,7 +104,7 @@ cached files of the previous deploy with the new ones.
 Burger button opens the menu with three tabs:
 
 - **Player** - single player / two players, name of the player
-- **Settings** - look (ceramic tiles, dents, animated background: each can be turned off when the game doesn't move smoothly), movement of the tiles: duration and easing (all 31 functions known from [easings.net](https://easings.net), each shown as a curve, [src/libs/easings.ts](src/libs/easings.ts)), animated background on / off (tilted bricks slowly drifting up and down behind the boards, [src/libs/Background.ts](src/libs/Background.ts)), size of the board (5 × 5 classic, 7 × 7, 9 × 9; the pattern is always 2 smaller), sound of the move, each player picks own one (or "No sound"). List of sounds: [src/libs/moveSounds.ts](src/libs/moveSounds.ts)
+- **Settings** - style of the tiles (ceramic, glass, slime... each is a plugin in `src/styles/`, see [PLUGIN_LIKE_STYLES.md](PLUGIN_LIKE_STYLES.md); "Plain" is the fastest), animated background on / off, movement of the tiles: duration and easing (all 31 functions known from [easings.net](https://easings.net), each shown as a curve, [src/libs/easings.ts](src/libs/easings.ts)), animated background on / off (tilted bricks slowly drifting up and down behind the boards, [src/libs/Background.ts](src/libs/Background.ts)), size of the board (5 × 5 classic, 7 × 7, 9 × 9; the pattern is always 2 smaller), sound of the move, each player picks own one (or "No sound"). List of sounds: [src/libs/moveSounds.ts](src/libs/moveSounds.ts)
 - **Leaderboard** - optional sign in (see "Account of the leaderboard" below), wins of each player in two players games and the best times of single player games (separately for each size of the board)
 
 In two players mode the menu can be turned to the other player with a finger: drag the strip at its top
