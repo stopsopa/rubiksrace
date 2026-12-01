@@ -49,6 +49,11 @@ jobs:
 
       # everything below only for the main branch: pull requests are tested and built, but never deployed
 
+      # all files of the game get urls with the commit in them, so browsers never mix cached files of two deploys
+      - name: Version assets
+        if: github.ref == 'refs/heads/main'
+        run: /bin/bash .github/version_assets.sh
+
       - name: Clean before artifact
         if: github.ref == 'refs/heads/main'
         run: /bin/bash .github/clean_before_artifact.sh
