@@ -124,6 +124,9 @@ function isView(value: unknown): value is View {
 
 type Player = keyof typeof MOVE_PITCH;
 
+// how long (ms) the finished board is left to look at, after its animation and before the dialog presenting the winner
+const WIN_PAUSE = 500;
+
 // keyboard, only in single player mode: which arrow key slides a tile in which direction
 const KEYS: Record<string, Direction> = {
   ArrowUp: "Up",
@@ -179,6 +182,8 @@ class Rubiks {
   side: Player = "player1";
   // true from the moment somebody won until the next shuffle: nobody can win (again) in a finished round
   finished: boolean = false;
+  // number of the round, grows with every shuffle: lets things which wait (see win()) notice that their round is gone
+  round: number = 0;
 
   constructor(parent: HTMLElement, opt?: Partial<RubiksOptions>) {
     this.opt = {
@@ -559,6 +564,8 @@ class Rubiks {
     this.background.start();
 
     // new round
+    this.round += 1;
+
     this.finished = false;
 
     this.roundStart = null;
@@ -1390,53 +1397,80 @@ class Rubiks {
   }
 
   checkPlayer1(force: boolean = false) {
-    if (this.finished) {
-      return;
-    }
-
-    if (isSolved(this.mm, this.mb) || force) {
-      this.finished = true;
-
-      this.optionsOpen("win", "player1");
-
-      this.confetti.up();
-
-      this.soundWin.randomPlay();
-
-      const text = q(this.parent, '[data-function="options"] .win .text');
-
-      // textContent, not innerHTML: name is typed by the user
-      if (this.modeIsSingle()) {
-        text.textContent = "You win";
-      } else {
-        text.textContent = `${this.playerName("player1")} wins`;
-      }
-
-      this.showStats(this.storeResult("player1"));
+    if (!this.finished && (isSolved(this.mm, this.mb) || force)) {
+      this.win("player1");
     }
   }
 
   checkPlayer2(force: boolean = false) {
-    if (this.finished) {
+    if (!this.finished && (isSolved(this.mm, this.mt) || force)) {
+      this.win("player2");
+    }
+  }
+
+  /**
+   * Given player has just assembled the pattern (called at the START of the last move). In this order:
+   *   1. the round is over at once: the time is stopped, no tile can be moved anymore, nobody else can win
+   *   2. the last tile finishes its slide
+   *   3. the assembled middle of the board and the pattern pulse once,
+   *      with two players the tiles of the other player fall out of the screen at the same time
+   *   4. half a second later (WIN_PAUSE) the dialog presenting the winner, with the confetti and the sound
+   */
+  async win(player: Player) {
+    this.finished = true;
+
+    this.mt.locked = true;
+
+    this.mb.locked = true;
+
+    // now, not after the animations: they should not be counted to the time of the round
+    const result = this.storeResult(player);
+
+    // "Shuffle" pressed while waiting below starts a new round: then there is nothing to present anymore
+    const round = this.round;
+
+    await new Promise((resolve) => setTimeout(resolve, (DURATIONS[this.duration]?.seconds ?? 0) * 1000));
+
+    if (round !== this.round) {
       return;
     }
 
-    if (isSolved(this.mm, this.mt) || force) {
-      this.finished = true;
-
-      // turned to the winner
-      this.optionsOpen("win", "player2");
-
-      this.confetti.down();
-
-      this.soundWin.randomPlay();
-
-      const text = q(this.parent, '[data-function="options"] .win .text');
-
-      text.textContent = `${this.playerName("player2")} wins`;
-
-      this.showStats(this.storeResult("player2"));
+    // the board of the other player falls apart, towards that player: the top one up, the bottom one down
+    if (!this.modeIsSingle()) {
+      if (player === "player1") {
+        this.mt.fall(-1);
+      } else {
+        this.mb.fall(1);
+      }
     }
+
+    await Promise.all([(player === "player1" ? this.mb : this.mt).pulse(), this.mm.pulse()]);
+
+    // a moment to look at it
+    await new Promise((resolve) => setTimeout(resolve, WIN_PAUSE));
+
+    if (round !== this.round) {
+      return;
+    }
+
+    // textContent, not innerHTML: name is typed by the user
+    q(this.parent, '[data-function="options"] .win .text').textContent = this.modeIsSingle()
+      ? "You win"
+      : `${this.playerName(player)} wins`;
+
+    this.showStats(result);
+
+    // turned to the winner
+    this.optionsOpen("win", player);
+
+    // towards the winner: player 1 sits at the bottom of the screen, player 2 at the top
+    if (player === "player1") {
+      this.confetti.up();
+    } else {
+      this.confetti.down();
+    }
+
+    this.soundWin.randomPlay();
   }
 
   /**

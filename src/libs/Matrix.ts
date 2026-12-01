@@ -30,6 +30,14 @@ export type Tile = {
 
 export type Cell = Tile | Blank;
 
+// duration of pulse() in ms
+const PULSE = 450;
+
+// fall(): the shortest fall of a tile in ms, and how much longer / later (at random) a tile can fall
+const FALL = 550;
+
+const FALL_SPREAD = 300;
+
 class Matrix {
   name: string;
   // .top, .mid or .bot element
@@ -48,6 +56,8 @@ class Matrix {
   boxMargin?: number;
   boxWidth?: number;
   event?: (e: PointerEvent) => void;
+  // true: tiles can't be moved anymore (the round is finished, see win() in Rubiks.ts)
+  locked: boolean = false;
 
   constructor(name: string, element: HTMLElement, rows: number, central: boolean = false, onMove?: () => void) {
     this.th = thFactory(`Matrix.ts ${name}`);
@@ -242,10 +252,91 @@ class Matrix {
   }
 
   /**
+   * Celebration of the win: tiles grow a little and come back, once.
+   * On a board only the tiles of the middle (the part compared with the pattern), on the pattern all of them.
+   *
+   * The face is animated, not the tile (the tile keeps its "transform", see PERFORMANCE.md), and with the css property
+   * "scale", not "transform": a reaction of the style to the last move can still be running on "transform" of the face,
+   * the two don't disturb each other.
+   *
+   * @returns promise resolved when the animation ends (immediately when the player asked the system to reduce motion)
+   */
+  async pulse(): Promise<void> {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+
+    const last = this.rows - 1;
+
+    const animations: Animation[] = [];
+
+    this.iterate((cell, row, col) => {
+      if (cell !== BLANK && (this.central || (row > 0 && row < last && col > 0 && col < last))) {
+        animations.push(
+          cell.face.animate([{ scale: "1" }, { scale: "1.14" }, { scale: "1" }], {
+            duration: PULSE,
+            easing: "ease-in-out",
+          }),
+        );
+      }
+
+      return true;
+    });
+
+    // a cancelled animation (new game started in the meantime) rejects: it is the end of it too
+    await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+  }
+
+  /**
+   * The board of the player who lost: all tiles fall out of the screen, each one a bit differently
+   * (later or sooner, turning, drifting to a side), and stay there until the next round (which makes new tiles).
+   *
+   * As in pulse(): the face is animated, with the css properties "translate" and "rotate", the tile is not touched.
+   * Nothing for a player who asked the system to reduce motion.
+   *
+   * @param direction - 1: down (the player at the bottom of the screen), -1: up (the player at the top)
+   */
+  fall(direction: 1 | -1) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+
+    // far enough to leave the screen from any place on it
+    const distance = (window.innerHeight + (this.boxSpan ?? 0) * 2) * direction;
+
+    const span = this.boxSpan ?? 0;
+
+    this.iterate((cell) => {
+      if (cell !== BLANK) {
+        const drift = (Math.random() - 0.5) * span * 3;
+
+        const turn = (Math.random() - 0.5) * 540;
+
+        cell.face.animate(
+          [
+            { translate: "0px 0px", rotate: "0deg" },
+            { translate: `${drift}px ${distance}px`, rotate: `${turn}deg` },
+          ],
+          {
+            duration: FALL + Math.random() * FALL_SPREAD,
+            delay: Math.random() * FALL_SPREAD,
+            // slow start, faster and faster: as things fall
+            easing: "cubic-bezier(0.5, 0, 1, 0.6)",
+            // stays out of the screen
+            fill: "forwards",
+          },
+        );
+      }
+
+      return true;
+    });
+  }
+
+  /**
    * Arrow key: the tile next to the blank slides into it in given direction (rules in click.ts push())
    */
   push(direction: Direction) {
-    if (this.central || !push(this.m, direction)) {
+    if (this.central || this.locked || !push(this.m, direction)) {
       return;
     }
 
@@ -261,7 +352,7 @@ class Matrix {
 
       const boxSpan = this.boxSpan;
 
-      if (!boxSpan) {
+      if (!boxSpan || this.locked) {
         return;
       }
 
