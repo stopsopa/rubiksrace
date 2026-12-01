@@ -56,16 +56,16 @@ class Rubiks {
       <div></div>
     </div>
   </div>
-  <div class="topstat">
-    <button>mode</button>
-  </div>
+  <div class="topstat"></div>
   <div class="mid">
     <div>
       <div></div>
     </div>
   </div>
   <div class="botstat">
-    <button data-function="options">⚙️</button>
+    <button type="button" data-function="options" aria-label="Menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z" /></svg>
+    </button>
   </div>
   <div class="bot">
     <div>
@@ -73,24 +73,39 @@ class Rubiks {
     </div>
   </div>
   <dialog data-function="options">
-    <div class="opt">
-      <label> <input type="radio" name="mode" value="single" tabindex="0" /> single player </label>
-      <br />
-      <label> <input type="radio" name="mode" value="double" tabindex="0" /> two players </label>
-      <br />
-      <label>Player 1: <input class="name" name="player1" /></label>
-      <br />
-      <label>Player 2: <input class="name" name="player2" /></label>
-    </div>
-    <div class="win">
-      <div class="image"></div>
-      <div class="text"></div>
-    </div>
-    <br />
-    &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;
-    &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;
-    <button data-function="close">close</button>
-    <button data-function="shuffle">shuffle</button>
+    <!-- styled with css/gcp-css.css: order of elements inside *-wrapper matters, see comment in that file -->
+    <form class="gcp-css" method="dialog">
+      <div class="opt">
+        <h2>Mode</h2>
+        <div class="radio-wrapper">
+          <input type="radio" id="rubiks-mode-single" name="mode" value="single" />
+          <label for="rubiks-mode-single">Single player</label>
+
+          <input type="radio" id="rubiks-mode-double" name="mode" value="double" />
+          <label for="rubiks-mode-double">Two players</label>
+          <div class="helper-text">Sitting on the opposite sides of the screen.</div>
+        </div>
+        <div class="players">
+          <h2>Players</h2>
+          <div class="input-wrapper">
+            <input type="text" id="rubiks-player1" class="name" name="player1" placeholder=" " autocomplete="off" />
+            <label for="rubiks-player1">Player 1</label>
+          </div>
+          <div class="input-wrapper">
+            <input type="text" id="rubiks-player2" class="name" name="player2" placeholder=" " autocomplete="off" />
+            <label for="rubiks-player2">Player 2</label>
+          </div>
+        </div>
+      </div>
+      <div class="win">
+        <div class="image"></div>
+        <div class="text"></div>
+      </div>
+      <div class="actions">
+        <button type="button" class="secondary" data-function="close">Close</button>
+        <button type="button" data-function="shuffle">Shuffle</button>
+      </div>
+    </form>
   </dialog>`,
       getImage: async (imagebox) => {
         imagebox.innerHTML = "";
@@ -209,7 +224,8 @@ class Rubiks {
           return;
         }
 
-        if (target.matches(`button[data-function="options"]`)) {
+        // closest(): click lands on the svg icon inside the button
+        if (target.closest(`button[data-function="options"]`)) {
           this.optionsOpen("opt");
 
           return;
@@ -299,7 +315,7 @@ class Rubiks {
       q(this.parent, `.${b}`).style.display = b === block ? "block" : "none";
     });
 
-    q(this.parent, '[data-function="close"]').style.display = block === "opt" ? "block" : "none";
+    q(this.parent, 'dialog [data-function="close"]').style.display = block === "opt" ? "" : "none";
   }
 
   optionsOpen(block: DialogBlock) {

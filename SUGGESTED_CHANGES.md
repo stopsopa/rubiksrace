@@ -13,6 +13,7 @@ For the record, what was already done in this round (so it is NOT on the list):
 yarn → pnpm, webpack/babel/sass/jest removed, game rewritten to TypeScript with per-file transpilation (native ESM, no bundling),
 `typecheck` / `transpile` commands in `xx.ts`, github actions reconfigured, single player layout takes the full height,
 false "you win" fixed (see [note at the end](#what-caused-the-false-you-win)).
+Later: padding at the bottom edge, menu button (burger) instead of the cog, options dialog styled with gcp-css (`css/gcp-css.css`).
 
 ---
 
@@ -258,26 +259,18 @@ function isSolved(pattern: Matrix, board: Matrix) {
 Next step (optional): move "click on row/col → new matrix" to a pure function `click(m, row, col)` in its own file and test it in `node:test`
 together with `compare()`: the whole game logic covered without a browser.
 
-### 1.8 🟠 Options button is 11px and exists only for player 1
+### 1.8 🟠 Random gif for the winner is not filtered for children
 
-**Where:** `src/libs/Rubiks.css` (`.botstat button`, `.topstat button`), html in `Rubiks.ts`.
+**Where:** `src/libs/giphyRandom.ts`.
 
-**Problem:** the cog is a 11px emoji on the left edge: hard to hit for an adult, harder for a child, recommended minimum for touch is 44px.
-`.topstat` contains a `mode` button with `opacity: 0` which has no handler at all: invisible dead element, which still takes height.
+**Problem:** the request to giphy has no `rating` parameter, so the "you win meme" picture can be anything giphy has under that tag,
+also things you would not pick for children (while testing I got a drawing of a man from behind in tight shorts).
 
-**Solution:**
+**Solution:** ask only for content rated for everyone, one line next to the other `searchParams`:
 
-```css
-.rubiks > div.botstat button {
-  font-size: 22px;
-  min-width: 44px;
-  min-height: 44px;
-}
+```ts
+url.searchParams.set("rating", "g");
 ```
-
-and in the html of `Rubiks.ts` either remove `<button>mode</button>` from `.topstat` (then the pattern is not exactly in the middle between boards,
-give `.topstat` the same `min-height: 44px`), or make it a real second cog for player 2: `<button data-function="options">⚙️</button>`
-(the click handler already matches `button[data-function="options"]`, `.topstat` is already rotated 180deg).
 
 ### 1.9 🟠 Tiles are not centred: whole board is shifted by half of the gap
 
@@ -354,7 +347,6 @@ Small things, each is a one line deletion:
 | `src/rubiks-mount.entry.ts` | `console.log("window.instance", ...)` on every start | delete |
 | `build/preprocessed.js` (template in `libs/preprocessor.js`) | `log("const env = window.env")` on every start, `window.log` global | delete both from the template |
 | `src/libs/log.ts` | `try/catch` around creating an arrow function can never catch anything | `export default (...args: unknown[]) => console.log("rubiks.js log", ...args);` |
-| `src/libs/Rubiks.ts` html | 20 × `&nbsp;` used to make the dialog wider | delete, add `min-width: 260px;` to `.rubiks dialog` |
 | `src/libs/resizeEvent.ts` | the callback is executed twice (`requestAnimationFrame` × 2), `window resize` and `document scroll` listeners duplicate `ResizeObserver` | leave only `ResizeObserver` and one `requestAnimationFrame` |
 | `src/game.html` | `.parent { display: fixed; }` is not valid css (ignored by the browser), `<title>Document</title>` | `position: fixed; inset: 0;` and `<title>Rubik's Race</title>` |
 | `src/index.html` | `<script src="/js/github.js">`: file is not in this repository, 404 locally (exists only on stopsopa.github.io) | accept or use the absolute url `https://stopsopa.github.io/js/github.js` |
