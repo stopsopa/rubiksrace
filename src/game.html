@@ -18,15 +18,46 @@
         width: 100svw;
         height: 100svh;
       }
+      /* "Fork me on GitHub" ribbon: about 3 times smaller than the original, in the top right corner */
+      github-ribbon {
+        position: fixed;
+        top: 0;
+        right: 0;
+        z-index: 5;
+        /* the ribbon inside is positioned against this element (transform makes it the reference point),
+           it has no size, so the ribbon hangs from its top right corner and shrinks towards it */
+        width: 0;
+        height: 0;
+        transform: scale(0.34);
+        transform-origin: top right;
+      }
+      @media print {
+        github-ribbon {
+          display: none;
+        }
+      }
+      /* narrow screen: the corner belongs to the board of the second player */
+      @media (max-width: 560px) {
+        github-ribbon {
+          display: none;
+        }
+      }
     </style>
     <link rel="stylesheet" href="../css/vanilla-tabs.css" />
     <link rel="stylesheet" href="../css/gcp-css.css" />
     <link rel="stylesheet" href="./libs/Rubiks.css" />
+    <script
+      src="https://cdn.jsdelivr.net/gh/MarketingPipeline/GitHub-Ribbon-Web-Component/dist/github-ribbon-wc.min.js"
+      defer
+    ></script>
   </head>
   <body>
     <div class="parent">
       <div class="rubiks"></div>
     </div>
+    <github-ribbon link="https://github.com/stopsopa/rubiksrace" type="right" color="#679d2c"
+      >Fork me on GitHub</github-ribbon
+    >
     <script src="../build/preprocessed.js"></script>
     <!-- native esm, no bundling: *.js files are transpiled from *.ts (pnpm run transpile) -->
     <script type="module" src="./rubiks-mount.entry.js"></script>

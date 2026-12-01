@@ -116,6 +116,33 @@ class Matrix {
 
         element.classList.add(String(map[color]));
 
+        // ceramic look (see Rubiks.css): every tile shows different part of the texture and is fired a bit differently
+        element.style.setProperty("--tile-x", `${Math.floor(Math.random() * 100)}%`);
+        element.style.setProperty("--tile-y", `${Math.floor(Math.random() * 100)}%`);
+        element.style.setProperty("--tile-shade", (Math.random() * 0.07).toFixed(3));
+
+        // dents: 0 - 3 tiny shallow chips in the edges, each in a random place of a random edge
+        const dents = Math.floor(Math.random() * 4);
+
+        for (let i = 1; i <= dents; i += 1) {
+          // not too close to the corners, they are rounded
+          const along = `${(18 + Math.random() * 64).toFixed(1)}%`;
+
+          const edge = Math.random() < 0.5 ? "0%" : "100%";
+
+          const horizontal = Math.random() < 0.5;
+
+          // percent of the tile: longer along the edge (2 - 4.5), very shallow into the tile (0.5 - 1)
+          const long = `${(2 + Math.random() * 2.5).toFixed(2)}%`;
+
+          const deep = `${(0.5 + Math.random() * 0.5).toFixed(2)}%`;
+
+          element.style.setProperty(`--dent-${i}-x`, horizontal ? along : edge);
+          element.style.setProperty(`--dent-${i}-y`, horizontal ? edge : along);
+          element.style.setProperty(`--dent-${i}-rx`, horizontal ? long : deep);
+          element.style.setProperty(`--dent-${i}-ry`, horizontal ? deep : long);
+        }
+
         return { color, element };
       }),
     );

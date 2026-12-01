@@ -8,8 +8,35 @@
     />
     <meta http-equiv="X-UA-Compatible" content="ie=edge" />
     <title>stopsopa.github.io</title>
+    <style>
+      /* "Fork me on GitHub" ribbon: about 3 times smaller than the original, in the top right corner */
+      github-ribbon {
+        position: fixed;
+        top: 0;
+        right: 0;
+        z-index: 5;
+        /* the ribbon inside is positioned against this element (transform makes it the reference point),
+           it has no size, so the ribbon hangs from its top right corner and shrinks towards it */
+        width: 0;
+        height: 0;
+        transform: scale(0.34);
+        transform-origin: top right;
+      }
+      @media print {
+        github-ribbon {
+          display: none;
+        }
+      }
+    </style>
+    <script
+      src="https://cdn.jsdelivr.net/gh/MarketingPipeline/GitHub-Ribbon-Web-Component/dist/github-ribbon-wc.min.js"
+      defer
+    ></script>
   </head>
   <body class="layout" toc>
+    <github-ribbon link="https://github.com/stopsopa/rubiksrace" type="right" color="#679d2c"
+      >Fork me on GitHub</github-ribbon
+    >
     <div class="body">
       <div class="inside">
         <div class="cards toc">

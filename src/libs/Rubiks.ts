@@ -661,41 +661,68 @@ class Rubiks {
   /**
    * Decides how big the boards and the pattern are, to fill the screen as much as possible:
    *   two players:   board, pattern, board   stacked one under another
-   *   single player: pattern, board
+   *   single player: pattern, board   stacked, or one next to another on a wide screen (class "side-by-side")
    * Pattern sticks to the boards (only small gap), what is left of the height is split equally above and below.
    */
   layout() {
     const style = window.getComputedStyle(this.parent);
 
-    const width = this.parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    // space between the boards and the edges of the screen, and between the pattern and a board (both defined in Rubiks.css)
+    const edge = parseFloat(style.getPropertyValue("--edge-padding")) || 0;
 
-    const height = this.parent.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-
-    // space between the pattern and a board, defined in Rubiks.css
     const gap = parseFloat(style.getPropertyValue("--section-gap")) || 0;
+
+    const width = this.parent.clientWidth;
+
+    const fullHeight = this.parent.clientHeight;
+
+    const single = this.modeIsSingle();
+
+    // pattern of this size (relative to the board) has tiles exactly as big as tiles of the board, no reason to go above
+    const sameTiles = (this.rows - 2) / this.rows;
 
     let board: number;
 
     let pattern: number;
 
-    // pattern of this size (relative to the board) has tiles exactly as big as tiles of the board, no reason to go above
-    const sameTiles = (this.rows - 2) / this.rows;
+    // single player on a wide screen: pattern next to the board instead of above it, when it gives a bigger board
+    let sideBySide = false;
 
-    if (this.modeIsSingle()) {
+    if (single) {
+      // one above another (no padding at the top, see .rubiks.single in Rubiks.css):
       // pattern takes 2/7 of the height, board 5/7 ...
+      const height = fullHeight - edge;
+
       board = Math.min(width, Math.floor(((height - gap) * 5) / 7));
 
       // ... but when the board is limited by the width (portrait phone), pattern can use what is left,
       // up to the point where its tiles are as big as tiles of the board
       pattern = Math.min(Math.floor(board * sameTiles), height - gap - board);
+
+      // one next to another (padding at the top and at the bottom): the same idea, only turned by 90 degrees
+      const rowHeight = fullHeight - 2 * edge;
+
+      const rowBoard = Math.min(rowHeight, Math.floor(((width - gap) * 5) / 7));
+
+      if (rowBoard > board) {
+        sideBySide = true;
+
+        board = rowBoard;
+
+        pattern = Math.min(Math.floor(board * sameTiles), width - gap - board, rowHeight);
+      }
     } else {
+      const height = fullHeight - 2 * edge;
+
       board = Math.min(width, Math.floor(((height - 2 * gap) * 5) / 12));
 
       pattern = Math.min(Math.floor(board * sameTiles), height - 2 * gap - 2 * board);
     }
 
+    this.parent.classList.toggle("side-by-side", sideBySide);
+
     // menu button lives in the top left corner (8px + 44px + 8px), in two players mode the board can reach there
-    this.parent.classList.toggle("menu-aside", !this.modeIsSingle() && (width - board) / 2 < 60);
+    this.parent.classList.toggle("menu-aside", !single && (width - board) / 2 < 60);
 
     this.mt.resize(board);
     this.mm.resize(pattern);
