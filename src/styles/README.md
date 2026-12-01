@@ -60,11 +60,12 @@ Every selector has to start with `.rubiks[data-style="<name of the directory>"]`
 
 What the game gives (css variables, readable on the face):
 
-| variable       | what                                                                                           |
-| -------------- | ---------------------------------------------------------------------------------------------- |
-| `--tile-color` | colour of the tile. A style can set its own shades: `[data-color="RED"] { --tile-color: ... }` |
-| `--tile-size`  | side of the tile in px (tiles of the pattern are smaller than tiles of the boards)             |
-| `--tile-gap`   | gap between tiles in px, the default radius of the corners                                     |
+| variable       | what                                                                                                                                                     |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--tile-color` | colour of the tile. A style can set its own shades: `[data-color="RED"] { --tile-color: ... }`                                                           |
+| `--tile-size`  | side of the tile in px (tiles of the pattern are smaller than tiles of the boards)                                                                       |
+| `--tile-gap`   | gap between tiles in px, the default radius of the corners                                                                                               |
+| `--tile-glow`  | a style can **set** it, on the tile (`[data-color] { --tile-glow: ... }`): colour of the soft light a tile gets under the mouse. Default: `--tile-color` |
 
 Tiles have very different sizes (from about 30px on a phone with the 9 × 9 board to 300px on a big screen):
 use `%`, `var(--tile-size)` and `calc()` for everything, not fixed px (1px lines are fine).

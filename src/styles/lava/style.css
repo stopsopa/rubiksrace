@@ -112,3 +112,8 @@
     transparent 95%
   );
 }
+
+/* glow under the mouse (the effect itself is in src/libs/Rubiks.css): in the colour this style gives to the tile */
+.rubiks[data-style="lava"] [data-color] {
+  --tile-glow: var(--lava-glow);
+}

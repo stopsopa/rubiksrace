@@ -161,7 +161,9 @@
   will-change: transform;
   /* how the tile moves to its new place: picked in the menu, variables are set by Rubiks.ts setAnimation(),
      the curves come from easings.ts */
-  transition: transform var(--tile-duration, 0.05s) var(--tile-easing, ease);
+  transition:
+    transform var(--tile-duration, 0.05s) var(--tile-easing, ease),
+    box-shadow 0.15s ease;
 }
 .rubiks > div.top > div > div > div {
   height: var(--box-top-width);
@@ -216,6 +218,37 @@
   box-sizing: border-box;
   border-radius: var(--tile-gap);
   background-color: var(--tile-color);
+  /* for the glow under the mouse, below */
+  transition: filter 0.15s ease;
+}
+/* ---- glow under the mouse: the tile of a board the pointer is over gets a soft light around it and gets
+   a bit brighter, in every style, without the style doing anything.
+   - only where a mouse exists (hover: hover): on a touch screen it would stay on the last tapped tile
+   - only the boards: tiles of the pattern can't be moved
+   - the light around is a shadow of the TILE (not of the face: a face can have a mask, which would cut it off),
+     the brightness is a filter of the face
+   - colour of the light is --tile-glow, by default the colour of the tile. A style with its own colours sets it
+     on the tile: .rubiks[data-style="x"] [data-color] { --tile-glow: ... } (see lava)
+   - it changes only on one tile and only when the pointer enters or leaves it, never during a move of all tiles */
+.rubiks > div.top > div > div > div,
+.rubiks > div.bot > div > div > div {
+  /* shape of the light */
+  border-radius: var(--tile-gap);
+}
+@media (hover: hover) {
+  .rubiks > div.top > div > div > div:hover,
+  .rubiks > div.bot > div > div > div:hover {
+    box-shadow: 0 0 calc(var(--tile-size) * 0.14) calc(var(--tile-size) * 0.015) var(--tile-glow, var(--tile-color));
+  }
+  .rubiks > div.top > div > div > div:hover > .face,
+  .rubiks > div.bot > div > div > div:hover > .face {
+    filter: brightness(1.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rubiks .face {
+    transition: none;
+  }
 }
 
 /* helper for the reactions of the styles to a move (src/styles/react.ts overlay()): an element lying over the whole face,

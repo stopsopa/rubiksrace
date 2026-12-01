@@ -66,11 +66,12 @@ Smallest possible example: `src/styles/plain/`.
 
 Given by the game, readable on the face:
 
-| variable       | what                                                                                               |
-| -------------- | -------------------------------------------------------------------------------------------------- |
-| `--tile-color` | colour of the tile. Own shades: `.rubiks[data-style="x"] [data-color="RED"] { --tile-color: ... }` |
-| `--tile-size`  | side of the tile in px                                                                             |
-| `--tile-gap`   | gap between tiles in px (the default radius of the corners of the face)                            |
+| variable       | what                                                                                                                                                     |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--tile-color` | colour of the tile. Own shades: `.rubiks[data-style="x"] [data-color="RED"] { --tile-color: ... }`                                                       |
+| `--tile-size`  | side of the tile in px                                                                                                                                   |
+| `--tile-gap`   | gap between tiles in px (the default radius of the corners of the face)                                                                                  |
+| `--tile-glow`  | a style can **set** it, on the tile (`[data-color] { --tile-glow: ... }`): colour of the soft light a tile gets under the mouse. Default: `--tile-color` |
 
 Defaults of the face (from `src/libs/Rubiks.css`): `position: absolute; inset: 0; border-radius: var(--tile-gap); background-color: var(--tile-color)`.
 
