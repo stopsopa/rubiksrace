@@ -27,7 +27,11 @@ import * as leaderboard from "./leaderboard.ts";
 
 import q from "./q.ts";
 
+import type { Direction } from "./click.ts";
+
 import dragRotate from "./dragRotate.ts";
+
+import gamepads from "./gamepads.ts";
 
 import Background from "./Background.ts";
 
@@ -119,6 +123,14 @@ function isView(value: unknown): value is View {
 }
 
 type Player = keyof typeof MOVE_PITCH;
+
+// keyboard, only in single player mode: which arrow key slides a tile in which direction
+const KEYS: Record<string, Direction> = {
+  ArrowUp: "Up",
+  ArrowDown: "Down",
+  ArrowLeft: "Left",
+  ArrowRight: "Right",
+};
 
 const players: Player[] = ["player1", "player2"];
 
@@ -229,6 +241,15 @@ class Rubiks {
               <p>
                 There is one empty place on the board. Tap a tile in the same row or column as the empty place and it
                 slides towards it, together with every tile standing between them. So one tap can move a whole row.
+              </p>
+              <p>
+                On a keyboard: the arrow keys slide the tile standing next to the empty place in that direction
+                (<kbd>↑</kbd> moves the tile below it up). Only in single player mode.
+              </p>
+              <p>
+                With game controllers: the d-pad or the left stick do the same. Press any button of a controller to
+                connect it. With two players the first connected controller plays the bottom board, the second the top
+                one, both at the same time.
               </p>
               <h2>One player</h2>
               <p>Play against the clock. The time starts with your first move, the best times are on the leaderboard.</p>
@@ -631,7 +652,42 @@ class Rubiks {
 
     this.unmountResize = unmountEvent;
 
-    // keybindings: [ and ] switch to the previous / next style of the tiles (the list from the menu), at any moment
+    // game controllers (pads): d-pad or the left stick slide a tile next to the empty place in that direction.
+    // The first connected pad belongs to player 1 (bottom board), the second to player 2 (top board), both can play
+    // at the same time. Directions are as seen on the screen for both: players with pads sit in front of the screen.
+    // A single player can use any of the pads
+    unmountEvents.push(
+      gamepads({
+        onPush: (pad, direction) => {
+          if (!this.canPush()) {
+            return;
+          }
+
+          if (this.modeIsSingle()) {
+            this.mb.push(direction);
+
+            return;
+          }
+
+          if (pad === 0) {
+            this.mb.push(direction);
+          }
+
+          if (pad === 1) {
+            this.mt.push(direction);
+          }
+        },
+        onChange: (pad, connected) => {
+          const who = pad === 0 ? "player 1 (bottom board)" : pad === 1 ? "player 2 (top board)" : "not used";
+
+          this.toast(connected ? `Controller ${pad + 1} connected  ·  ${who}` : `Controller ${pad + 1} disconnected`);
+        },
+      }),
+    );
+
+    // keybindings:
+    //   arrow keys - single player mode only: slide a tile next to the empty place in that direction
+    //   [ and ]    - switch to the previous / next style of the tiles (the list from the menu), at any moment
     {
       const event = (e: KeyboardEvent) => {
         // typing a name of the player is not a shortcut
@@ -641,6 +697,20 @@ class Rubiks {
 
         if (e.ctrlKey || e.metaKey || e.altKey) {
           return;
+        }
+
+        // moving the tiles with the arrow keys: one keyboard, so only for a single player
+        {
+          const direction = Object.hasOwn(KEYS, e.key) ? KEYS[e.key] : undefined;
+
+          if (direction && this.modeIsSingle() && this.canPush()) {
+            // arrows should not scroll anything
+            e.preventDefault();
+
+            this.mb.push(direction);
+
+            return;
+          }
         }
 
         if (e.key === "[") {
@@ -1038,6 +1108,13 @@ class Rubiks {
     this.tileStyle = style;
 
     [this.mt, this.mm, this.mb].forEach((matrix) => matrix?.setStyle(style));
+  }
+
+  /**
+   * true when the tiles can be moved with keys / pads: while playing, so not under the menu and not after somebody won
+   */
+  canPush() {
+    return !this.finished && !q<HTMLDialogElement>(this.parent, "dialog").open;
   }
 
   moveSound(player: Player) {

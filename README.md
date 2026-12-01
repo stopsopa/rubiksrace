@@ -114,6 +114,15 @@ In two players mode the menu can be turned to the other player with a finger: dr
 and when released snaps to the side it leans more to. Tapping does not turn it.
 The menu shows the name and the sound of the player it is turned to, so each player sets own things.
 
+In single player mode the board can be played with the keyboard: the arrow keys slide the tile standing next to
+the empty place in that direction (`↑` moves the tile below it up).
+
+Game controllers (pads) work in both modes ([src/libs/gamepads.ts](src/libs/gamepads.ts), Gamepad API of the browser):
+the d-pad or the left stick slide the tile the same way as the arrows. A browser sees a controller after any of its
+buttons was pressed. With two players the first connected controller plays the bottom board (player 1), the second the
+top one (player 2), both at the same time; a single player can use any of them. Directions are as seen on the screen
+for both players. Keys and controllers don't move anything while the menu is open (the menu itself needs mouse / touch).
+
 The keys `[` and `]` switch to the previous / next style of the tiles at any moment (a small message in the bottom left
 corner says which one it is). Nothing in the menu starts a new game except "Shuffle" and changing the size of the board.
 

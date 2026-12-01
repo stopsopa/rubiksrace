@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 
 import assert from "node:assert/strict";
 
-import click from "./click.ts";
+import click, { push } from "./click.ts";
 
 import compare from "./compare.ts";
 
@@ -131,5 +131,54 @@ describe("click", () => {
     assert.equal(click(m, 2, 4), true);
 
     assert.equal(compare(pattern, m, eq), true);
+  });
+});
+
+describe("push", () => {
+  it("up - the tile below the blank goes up", () => {
+    const m = getMatrix();
+
+    assert.equal(push(m, "Up"), true);
+
+    assert.deepEqual(m[2], [31, 32, 43, 34, 35]);
+    assert.deepEqual(m[3], [41, 42, 0, 44, 45]);
+  });
+  it("down - the tile above the blank goes down", () => {
+    const m = getMatrix();
+
+    assert.equal(push(m, "Down"), true);
+
+    assert.deepEqual(m[1], [21, 22, 0, 24, 25]);
+    assert.deepEqual(m[2], [31, 32, 23, 34, 35]);
+  });
+  it("left - the tile on the right of the blank goes left", () => {
+    const m = getMatrix();
+
+    assert.equal(push(m, "Left"), true);
+
+    assert.deepEqual(m[2], [31, 32, 34, 0, 35]);
+  });
+  it("right - the tile on the left of the blank goes right", () => {
+    const m = getMatrix();
+
+    assert.equal(push(m, "Right"), true);
+
+    assert.deepEqual(m[2], [31, 0, 32, 34, 35]);
+  });
+  it("the blank at the edge - nothing", () => {
+    const m = getMatrix();
+
+    // the blank travels to the bottom right corner
+    assert.equal(push(m, "Up"), true);
+    assert.equal(push(m, "Up"), true);
+    assert.equal(push(m, "Left"), true);
+    assert.equal(push(m, "Left"), true);
+
+    const before = structuredClone(m);
+
+    assert.equal(push(m, "Up"), false);
+    assert.equal(push(m, "Left"), false);
+
+    assert.deepEqual(m, before);
   });
 });

@@ -6,7 +6,7 @@ import prepareRandomizedColorsSet from "./prepareRandomizedColorsSet.ts";
 
 import thFactory from "./thFactory.ts";
 
-import click from "./click.ts";
+import click, { push, type Direction } from "./click.ts";
 
 import { BLANK, map, type Blank, type Color } from "./constants.ts";
 
@@ -239,6 +239,20 @@ class Matrix {
       }
       return true;
     });
+  }
+
+  /**
+   * Arrow key: the tile next to the blank slides into it in given direction (rules in click.ts push())
+   */
+  push(direction: Direction) {
+    if (this.central || !push(this.m, direction)) {
+      return;
+    }
+
+    // the same order as after a tap: first the callback (sound), then the DOM
+    this.onMove?.();
+
+    this.updateTopLeft();
   }
 
   mountEvents() {
