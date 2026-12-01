@@ -1,0 +1,21 @@
+{
+  // typechecking of pages/**: the only part of the project which is bundled (esbuild, "pnpm run bundle"), see pages/rubiksrace/leaderboard.entry.tsx
+  // Separate and less strict than tsconfig.json on purpose: most of these files are copies of files from another project
+  // (pages/useCustomState.ts and what it needs), they are kept exactly as they are there, so they can be updated by copying again.
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "types": [],
+    "strict": false,
+    "allowJs": true,
+    "checkJs": false,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true
+  },
+  "include": ["pages/**/*.ts", "pages/**/*.tsx"]
+}

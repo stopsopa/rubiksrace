@@ -96,6 +96,10 @@ pnpm run preprocessor
 
 pnpm run vendor
 
+# the only bundled part: account of the leaderboard (pages/**). Built once here,
+# when working on pages/** run in another terminal: pnpm run bundle:watch
+pnpm run bundle
+
 LOGFILE="${_DIR}/var/log.log"
 
 rm -rf "${LOGFILE}"

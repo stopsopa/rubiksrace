@@ -86,3 +86,6 @@ pnpm run vendor
 
 # src/**/*.ts -> src/**/*.js (each file transpiled individually, next to the original, no bundling)
 pnpm run transpile
+
+# build/leaderboard.entry.bundle.js - the only bundled part: account of the leaderboard (firebase + react), see pages/rubiksrace/leaderboard.entry.tsx
+pnpm run bundle

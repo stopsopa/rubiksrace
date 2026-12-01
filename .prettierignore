@@ -21,3 +21,9 @@ vite.config.*
 
 # file of the "ai linkrepo" tool, kept in the format the tool writes
 /__linked.json
+
+# copies of files from another project (pages/useCustomState.ts and what it needs), kept exactly as they are there
+/pages/useCustomState.ts
+/pages/CustomStateGate.tsx
+/pages/firebase.core.entry.jsx
+/pages/databases/

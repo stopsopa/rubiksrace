@@ -46,6 +46,21 @@ async function getImage(imagebox: HTMLElement) {
 
 window.instance = rubiks(document.querySelector<HTMLElement>(".rubiks"), {
   getImage,
+  account: {
+    // Signing in and keeping the leaderboard in the account is the only bundled part of the game (firebase + react,
+    // see pages/rubiksrace/leaderboard.entry.tsx). It is big, so it is loaded only when the player wants to sign in.
+    signIn: async (element, local) => {
+      // relative to the html page (this file can live in src/ or in src/<version>/, see .github/version_assets.sh)
+      const url = new URL("../build/leaderboard.entry.bundle.js", document.baseURI);
+
+      // the same version of the bundle as of this file: the name of the directory this file is in
+      url.searchParams.set("v", new URL(import.meta.url).pathname.split("/").at(-2) ?? "");
+
+      const bundle = (await import(url.href)) as { default: (element: HTMLElement, local: () => unknown[]) => void };
+
+      bundle.default(element, local);
+    },
+  },
   stateSet: (key, value) => localStorage.setItem(`rubiks_race_${key}`, value),
   stateGet: (key) => localStorage.getItem(`rubiks_race_${key}`),
 });

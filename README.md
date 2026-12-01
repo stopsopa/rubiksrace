@@ -36,6 +36,7 @@ pnpm install
 /bin/bash build.sh          # xx build        - one time build (the same is executed in github actions)
 pnpm run typecheck          # xx typecheck    - typechecking only, emits nothing
 pnpm run transpile          # xx transpile    - transpilation only, no typechecking
+pnpm run bundle             # xx bundle       - esbuild: the only bundled part, see "Account of the leaderboard" below
 /bin/bash test.sh           # unit tests (node:test, straight from *.test.ts files)
 /bin/bash testall.sh        # xx testall      - build + typecheck + unit tests, everything which has to pass before a push
                             # xx style:check  - formatting ([prettier](https://prettier.io/)), xx style:fix formats everything
@@ -62,6 +63,30 @@ const GIPHY_API_KEY = getTrimmedThrow("GIPHY_API_KEY");
 (`src/vendor/envprocessor.js` is a copy of the browser part of the library, made by `pnpm run vendor`:
 without a bundler the browser can't resolve `import ... from "envprocessor"`.)
 
+## Account of the leaderboard (the only bundled part)
+
+In the tab "Leaderboard" the player can sign in with a google account. Results are then kept in that account
+(and still on the device), so the leaderboard is the same on every device where the player signs in.
+Each player sees only own results: it is a personal leaderboard, not a ranking of all players.
+
+It is built on `useCustomState` (a React hook, at the moment backed by firebase). The files were copied from another project
+and are kept exactly as they are there, so they can be updated by copying again:
+
+| file                                      | what                                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------------ |
+| `pages/useCustomState.ts`                 | the interface: `ready`, `get`, `set`, `push`, `del`, `signIn`, `signOut` |
+| `pages/databases/firebase/useFirebase.ts` | firebase implementation of it (+ `USAGE.md` next to it)                  |
+| `pages/firebase.core.entry.jsx`           | loads firebase with the config from env vars `FIREBASE_*` (in `.env`)    |
+| `pages/CustomStateGate.tsx`               | screen shown when signing in fails                                       |
+
+`pages/rubiksrace/leaderboard.entry.tsx` is the glue written for this game. It is bundled by esbuild together with
+react and firebase (`pnpm run bundle` / `xx bundle`, part of `build.sh` and `dev.sh`; `pnpm run bundle:watch` when working on it)
+to `build/leaderboard.entry.bundle.js`. The bundle is about 400kB, so the game loads it only when the player taps "Sign in"
+(or at the start, when the player was signed in the last time). The game itself stays unbundled and knows nothing about
+react or firebase: the two sides talk through events on `window`, described at the top of that file.
+
+Results are stored under `users/<user>/rubiksrace/results`. Firebase console: https://console.firebase.google.com/
+
 ## Deploy
 
 GitHub Actions ([.github/workflows/pipeline.yml](.github/workflows/pipeline.yml)): formatting, typecheck, unit tests and build
@@ -75,12 +100,13 @@ cached files of the previous deploy with the new ones.
 
 Burger button opens the menu with three tabs:
 
-- **Players** - single player / two players, names of the players
+- **Player** - single player / two players, name of the player
 - **Settings** - movement of the tiles: duration and easing (all 31 functions known from [easings.net](https://easings.net), each shown as a curve, [src/libs/easings.ts](src/libs/easings.ts)), animated background on / off (tilted bricks slowly drifting up and down behind the boards, [src/libs/Background.ts](src/libs/Background.ts)), size of the board (5 × 5 classic, 7 × 7, 9 × 9; the pattern is always 2 smaller), sound of the move, each player picks own one (or "No sound"). List of sounds: [src/libs/moveSounds.ts](src/libs/moveSounds.ts)
-- **Leaderboard** - wins of each player in two players games and the best times of single player games (separately for each size of the board)
+- **Leaderboard** - optional sign in (see "Account of the leaderboard" below), wins of each player in two players games and the best times of single player games (separately for each size of the board)
 
 In two players mode the menu can be turned to the other player with a finger: drag the strip at its top
-(written upside down, for the player on the other side of the screen) or any empty area of the menu. The menu follows the finger
+(written upside down, for the player on the other side of the screen) or any empty area of the menu
+(on the tabs "Player" and "Leaderboard", not on "Settings"). The menu follows the finger
 and when released snaps to the side it leans more to. Tapping does not turn it.
 The menu shows the name and the sound of the player it is turned to, so each player sets own things.
 

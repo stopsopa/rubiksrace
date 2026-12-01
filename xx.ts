@@ -122,6 +122,14 @@ pnpm run transpile "\${@}"
 `,
       description: `transpile each src/**/*.ts to *.js next to the original, no typechecking. Arguments go to tsc, e.g.: xx transpile --watch`,
     },
+    [`bundle`]: {
+      command: `
+set -e
+export NODE_OPTIONS=""
+pnpm run bundle "\${@}"
+`,
+      description: `esbuild: bundle pages/rubiksrace/leaderboard.entry.tsx (account of the leaderboard: firebase + react) to build/. For watch mode: pnpm run bundle:watch`,
+    },
     [`test`]: {
       command: `
 set -e   

@@ -9,19 +9,29 @@
     "vendor": "mkdir -p src/vendor && cp node_modules/canvas-confetti/dist/confetti.module.mjs src/vendor/canvas-confetti.js && cp node_modules/envprocessor/dist/esm/env.js src/vendor/envprocessor.js",
     "transpile": "tsc -p tsconfig.build.json",
     "transpile:watch": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.pages.json",
     "test": "node --test \"src/**/*.test.ts\"",
     "preprocessor": "node --env-file=.env node_modules/envprocessor/dist/esm/cli.js --maskEnv EXPOSE_EXTRA_ENV_VARIABLES --verbose build/preprocessed.js",
-    "build": "/bin/bash build.sh"
+    "build": "/bin/bash build.sh",
+    "bundle": "esbuild pages/rubiksrace/leaderboard.entry.tsx --bundle --format=esm --target=es2020 --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --outdir=build --entry-names=[name].bundle --minify",
+    "bundle:watch": "esbuild pages/rubiksrace/leaderboard.entry.tsx --bundle --format=esm --target=es2020 --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --outdir=build --entry-names=[name].bundle --watch"
   },
   "devDependencies": {
     "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^24.19.4",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
     "canvas-confetti": "^1.9.4",
+    "esbuild": "^0.28.2",
     "prettier": "^3.10.1",
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "envprocessor": "^1.12.0"
+    "envprocessor": "^1.12.0",
+    "firebase": "^9.23.0",
+    "inspc": "^0.0.19",
+    "nlab": "^0.18.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   }
 }

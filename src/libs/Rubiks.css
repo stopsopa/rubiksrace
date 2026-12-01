@@ -443,6 +443,26 @@
 .rubiks.single dialog .only-double {
   display: none;
 }
+/* no turning of the menu on the tab "Settings" (see dragRotate in Rubiks.ts), so no hint about it there */
+.rubiks dialog:has([data-buttons] > :nth-child(2).active) .rotate {
+  display: none;
+}
+/* ---- account of the leaderboard: text, "Sign in" / "Sign out" */
+.rubiks dialog .account {
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #dadce0;
+}
+.rubiks dialog .account[hidden] {
+  display: none;
+}
+.rubiks dialog .account-text {
+  overflow-wrap: anywhere;
+}
+/* screen with problems of signing in is drawn by pages/CustomStateGate.tsx with its own (inline) styles, made for a whole page */
+.rubiks dialog .account-gate > div {
+  padding: 12px 0 0 0 !important;
+}
 /* ---- picker of the easing: grid of buttons, each with the curve of the function drawn on a square.
    3 columns = the 3 variants of each family (In, Out, InOut), "linear" alone in the first row */
 .rubiks dialog .easings {

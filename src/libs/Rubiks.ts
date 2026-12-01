@@ -42,6 +42,34 @@ export type RubiksOptions = {
   // persistent state (mode, names of the players, their sounds, leaderboard)
   stateGet: (key: string) => string | null | undefined;
   stateSet: (key: string, value: string) => void;
+  // Optional: account of the player, to keep the leaderboard there instead of only on this device.
+  // Without it the tab "Leaderboard" has no "Sign in". The game doesn't know how signing in works:
+  // it calls signIn() and then only listens to the events described in AccountState below
+  account?: {
+    /**
+     * Starts signing in (called after a tap on "Sign in", or at the start when the player was signed in the last time)
+     *
+     * @param element - place in the tab "Leaderboard" where problems with signing in can be shown
+     * @param local - returns results stored on this device, to add them to the account
+     */
+    signIn: (element: HTMLElement, local: () => leaderboard.Result[]) => Promise<void>;
+  };
+};
+
+/**
+ * State of the account, sent to the game in the event "rubiks:account" on window (detail of the CustomEvent).
+ * The game sends back: "rubiks:result" (detail: Result, a game was won), "rubiks:clear" (leaderboard cleared)
+ * and "rubiks:signout". Implementation used by the game: pages/rubiksrace/leaderboard.entry.tsx
+ */
+export type AccountState = {
+  // true when signed in and the results are loaded
+  ready: boolean;
+  // true while signing in
+  loading: boolean;
+  // name of the signed in player (email)
+  username?: string;
+  // results kept in the account, undefined when not ready
+  results?: leaderboard.Result[];
 };
 
 // volume of the sound of the move (sets of sounds are defined in moveSounds.ts, each player picks one in the menu)
@@ -107,6 +135,8 @@ class Rubiks {
   // how the tiles move to their new place: name of the function from easings.ts and key of DURATIONS
   easing: string = DEFAULT_EASING;
   duration: string = DEFAULT_DURATION;
+  // account of the player (only when opt.account is given): when ready the leaderboard shows what is kept there
+  account: AccountState = { ready: false, loading: false };
   // decoration: bricks slowly falling behind the boards
   background: Background;
   // which player the menu / win dialog is turned to: player1 sits at the bottom (dialog as usual),
@@ -157,7 +187,7 @@ class Rubiks {
         </div>
         <div data-vanilla-tabs>
           <div data-buttons>
-            <button type="button" class="active">Players</button>
+            <button type="button" class="active">Player</button>
             <button type="button">Settings</button>
             <button type="button">Leaderboard</button>
           </div>
@@ -221,6 +251,14 @@ class Rubiks {
               </div>
             </div>
             <div class="gcp-css">
+              <!-- visible only when the game was given opt.account, filled by renderAccount() -->
+              <div class="account" hidden>
+                <p class="account-text"></p>
+                <button type="button" data-function="signin">Sign in</button>
+                <button type="button" class="secondary" data-function="signout">Sign out</button>
+                <!-- place for the screen with problems of signing in, drawn by whoever implements opt.account -->
+                <div class="account-gate no-gcp-css"></div>
+              </div>
               <div class="leaderboard"></div>
               <button type="button" class="secondary" data-function="leaderboard-clear">Clear leaderboard</button>
             </div>
@@ -289,6 +327,8 @@ class Rubiks {
 
       this.renderEasings();
     }
+
+    this.renderAccount();
 
     this.background = new Background(this.parent);
 
@@ -367,6 +407,11 @@ class Rubiks {
     vanillaTabs.autoenable();
 
     this.init();
+
+    // the player was signed in the last time: sign in again without asking
+    if (this.opt.account && this.opt.stateGet("account") === "on") {
+      this.signIn();
+    }
   }
 
   init() {
@@ -396,13 +441,37 @@ class Rubiks {
     unmountEvents.push(
       dragRotate(dialog, {
         // only the menu (not the dialog presenting the winner) and only when there is somebody on the other side
-        enabled: () => !this.finished && !this.modeIsSingle(),
+        // and not on the tab "Settings" (the second one): it is full of things to scroll and tap
+        enabled: () =>
+          !this.finished &&
+          !this.modeIsSingle() &&
+          !q(this.parent, "dialog [data-buttons] > :nth-child(2)").classList.contains("active"),
         getAngle: () => (this.side === "player2" ? 180 : 0),
         onSnap: (angle) => this.setSide(angle === 180 ? "player2" : "player1"),
         // fields, buttons and tabs work as usual, dragging can start anywhere else
         ignore: "input, select, textarea, label, a, button, [data-buttons], table, .easings",
       }),
     );
+
+    // account of the player: whoever implements opt.account tells what is going on with this event
+    {
+      const event = (e: Event) => {
+        this.account = (e as CustomEvent<AccountState>).detail;
+
+        // remember to sign in automatically the next time
+        if (this.account.ready) {
+          this.opt.stateSet("account", "on");
+        }
+
+        this.renderAccount();
+
+        this.renderLeaderboard();
+      };
+      window.addEventListener("rubiks:account", event);
+      unmountEvents.push(() => {
+        window.removeEventListener("rubiks:account", event);
+      });
+    }
 
     // dialog presenting the winner can be left only with the "Shuffle" button, not with Esc
     {
@@ -518,9 +587,36 @@ class Rubiks {
           return;
         }
 
+        if (target.matches(`dialog[data-function="options"] button[data-function="signin"]`)) {
+          this.signIn();
+
+          return;
+        }
+
+        if (target.matches(`dialog[data-function="options"] button[data-function="signout"]`)) {
+          // don't sign in automatically the next time
+          this.opt.stateSet("account", "off");
+
+          window.dispatchEvent(new CustomEvent("rubiks:signout"));
+
+          return;
+        }
+
         if (target.matches(`dialog[data-function="options"] button[data-function="leaderboard-clear"]`)) {
-          if (window.confirm("Remove all results from the leaderboard?")) {
+          if (
+            window.confirm(
+              this.account.ready
+                ? "Remove all results from the leaderboard? Also from your account, on all your devices."
+                : "Remove all results from the leaderboard?",
+            )
+          ) {
             this.opt.stateSet("leaderboard", leaderboard.serialize([]));
+
+            if (this.account.ready) {
+              this.account.results = [];
+
+              window.dispatchEvent(new CustomEvent("rubiks:clear"));
+            }
 
             this.renderLeaderboard();
           }
@@ -752,11 +848,86 @@ class Rubiks {
       size: this.rows,
     };
 
+    // always on this device ...
     const results = leaderboard.add(leaderboard.parse(this.opt.stateGet("leaderboard")), result);
 
     this.opt.stateSet("leaderboard", leaderboard.serialize(results));
 
+    // ... and in the account when the player is signed in
+    if (this.account.ready) {
+      this.account.results = leaderboard.add(this.account.results ?? [], result);
+
+      window.dispatchEvent(new CustomEvent("rubiks:result", { detail: result }));
+    }
+
     return result;
+  }
+
+  /**
+   * Results the leaderboard shows: from the account when the player is signed in, otherwise from this device
+   */
+  results(): leaderboard.Result[] {
+    if (this.account.ready && this.account.results) {
+      return this.account.results;
+    }
+
+    return leaderboard.parse(this.opt.stateGet("leaderboard"));
+  }
+
+  /**
+   * Starts signing in to the account, see opt.account
+   */
+  signIn() {
+    const account = this.opt.account;
+
+    if (!account) {
+      return;
+    }
+
+    this.account = { ready: false, loading: true };
+
+    this.renderAccount();
+
+    account
+      .signIn(q(this.parent, "dialog .account-gate"), () => leaderboard.parse(this.opt.stateGet("leaderboard")))
+      .catch((e) => {
+        // the code of the account could not be even loaded (no network?)
+        console.log("Rubiks.ts signIn() error", e);
+
+        this.account = { ready: false, loading: false };
+
+        this.renderAccount("Signing in is not available now, check the connection and try again.");
+      });
+  }
+
+  /**
+   * Draws the part of the tab "Leaderboard" about the account: who is signed in, buttons "Sign in" / "Sign out"
+   *
+   * @param problem - shown instead of the usual text
+   */
+  renderAccount(problem?: string) {
+    const box = q(this.parent, "dialog .account");
+
+    box.hidden = !this.opt.account;
+
+    const { ready, loading, username } = this.account;
+
+    let text =
+      "Results are kept only on this device. Sign in with a google account to keep them in the account and see them on all your devices.";
+
+    if (loading) {
+      text = "Signing in...";
+    }
+
+    if (ready) {
+      text = `Signed in as ${username ?? "?"}. Results are kept in your account.`;
+    }
+
+    q(box, ".account-text").textContent = problem ?? text;
+
+    q(box, '[data-function="signin"]').style.display = ready || loading ? "none" : "";
+
+    q(box, '[data-function="signout"]').style.display = ready ? "" : "none";
   }
 
   playerName(player: Player): string {
@@ -769,7 +940,7 @@ class Rubiks {
   renderLeaderboard() {
     const box = q(this.parent, "dialog .leaderboard");
 
-    const results = leaderboard.parse(this.opt.stateGet("leaderboard"));
+    const results = this.results();
 
     box.innerHTML = "";
 
@@ -1026,6 +1197,8 @@ class Rubiks {
     q<HTMLInputElement>(this.parent, `input.background-switch`).checked = this.background.enabled;
 
     if (block === "opt") {
+      this.renderAccount();
+
       this.renderLeaderboard();
     }
 
