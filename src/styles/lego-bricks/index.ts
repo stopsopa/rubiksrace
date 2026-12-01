@@ -2,7 +2,7 @@ import type { TileStyle } from "../types.ts";
 
 import { play } from "../react.ts";
 
-// everything is drawn by style.css (the 16 studs are one repeated gradient, not elements): nothing to do here
+// everything is drawn by style.css (the 4 studs are one repeated gradient, not elements): nothing to do here
 const style: TileStyle = {};
 
 // a move: the brick is pressed down and clicks into place, like a brick snapped onto a plate

@@ -1,90 +1,240 @@
 /**
- * Picture of the cracked crust used by the lava look of the tiles, drawn ONCE into an ordinary bitmap
- * when the style is picked.
+ * Pictures of the cracked rock used by the lava look, calculated ONCE when the style is picked:
  *
- * In style.css (next to this file) the crust is defined as svg with a filter (feTurbulence). It needs no file,
- * but it is not a picture: the browser calculates the filter again every time it draws a tile with it.
- * A bitmap is calculated once, and drawing it later is a plain copy.
- * (the same trick as in ../ceramic/texture.ts)
+ *   --lava-rock   the black rock itself: every plate a slightly different dark grey, rough surface
+ *   --lava-halo   where the glow of the cracks reaches: wide and soft (used as a mask of a layer in the colour of the tile)
+ *   --lava-core   the cracks themselves: thin and sharp (mask of a layer in the hottest, almost white colour)
  *
- * How it is connected: the css uses  var(--lava-crust, var(--lava-crust-svg))  as the mask of the crust.
- * This function sets --lava-crust to the bitmap. If anything fails (or before it is ready) the variable
- * is not set and the css simply keeps using the svg: a bit slower, but it looks the same.
+ * The cracks are edges of a "Voronoi" pattern: points are scattered over the picture and every pixel belongs to
+ * the closest point. Where two such areas meet there is a straight edge, and the edges together make exactly
+ * the net of angular plates a cracked crust has. Two nets are laid over each other: a coarse one (big plates,
+ * main wide cracks) and a fine one (thin side cracks, only in some places), like in a real cooled lava flow.
+ * Straight edges would look like a drawing, not like rock: before the nets are read every place is pushed aside
+ * by a smooth random amount (a big slow push + a small quick one), which bends and roughens all the cracks.
+ *
+ * A bitmap is made once (a fraction of a second) and then drawing a tile with it is a plain copy.
+ * If anything fails the css variables are not set and the tiles are plain dark slabs glowing in their colour
+ * (see style.css): less pretty, but the colours are still obvious.
  */
 
-// the css variable with the svg, and the one which gets the bitmap
-const SOURCE = "--lava-crust-svg";
+// px of the side of the pictures. Tiles show a part of them (see background-size in style.css)
+const SIZE = 768;
 
-const TARGET = "--lava-crust";
+// how many plates along the side of the picture: main cracks / thin side cracks
+const COARSE = 5;
+const FINE = 10;
 
-// the bitmap is stretched over tiles of any size (see mask-size in style.css: a tile shows about a half of its side),
-// so it has to be big enough to keep the edges of the cracks sharp on a big tile on a dense screen. px of the side
-const SIZE = 1024;
+type Points = { n: number; x: Float32Array; y: Float32Array; shade: Float32Array };
 
 /**
- * "url("data:image/svg+xml,...")" as it comes from css -> the address itself
+ * One point in every cell of an n x n grid, moved randomly inside of its cell: scattered evenly, but not regular
  */
-function urlFromCss(value: string): string | undefined {
-  const match = value.trim().match(/^url\((['"]?)(.*)\1\)$/s);
+function scatter(n: number): Points {
+  const x = new Float32Array(n * n);
+  const y = new Float32Array(n * n);
+  const shade = new Float32Array(n * n);
 
-  return match?.[2]?.replace(/\\(.)/g, "$1");
+  for (let i = 0; i < n * n; i += 1) {
+    x[i] = (i % n) + 0.12 + Math.random() * 0.76;
+    y[i] = Math.floor(i / n) + 0.12 + Math.random() * 0.76;
+    shade[i] = Math.random();
+  }
+
+  return { n, x, y, shade };
 }
 
-function load(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
+/**
+ * For the place (px, py), given in cells of the grid of the points:
+ *   edge  - 0 exactly on the border between two plates, grows with the distance from it
+ *   shade - random number of the plate the place belongs to
+ */
+function nearest(points: Points, px: number, py: number, reach: number): { edge: number; shade: number } {
+  const { n } = points;
 
-    image.onload = () => resolve(image);
+  const cx = Math.floor(px);
+  const cy = Math.floor(py);
 
-    image.onerror = () => reject(new Error("crust.ts error: svg of the crust can't be loaded as an image"));
+  let first = Infinity;
+  let second = Infinity;
+  let shade = 0;
 
-    image.src = url;
-  });
+  for (let gy = cy - reach; gy <= cy + reach; gy += 1) {
+    if (gy < 0 || gy >= n) {
+      continue;
+    }
+
+    for (let gx = cx - reach; gx <= cx + reach; gx += 1) {
+      if (gx < 0 || gx >= n) {
+        continue;
+      }
+
+      const i = gy * n + gx;
+
+      const dx = (points.x[i] ?? 0) - px;
+      const dy = (points.y[i] ?? 0) - py;
+
+      const distance = Math.sqrt(dx * dx + dy * dy);
+
+      if (distance < first) {
+        second = first;
+        first = distance;
+        shade = points.shade[i] ?? 0;
+      } else if (distance < second) {
+        second = distance;
+      }
+    }
+  }
+
+  return { edge: second - first, shade };
 }
 
-async function toBitmapUrl(svgUrl: string, size: number): Promise<string> {
-  const image = await load(svgUrl);
+/**
+ * Smooth random field (values 0 - 1 changing slowly from place to place), for things which should vary gently:
+ * width of the cracks, where the thin cracks are
+ */
+function field(cells: number): (u: number, v: number) => number {
+  const side = cells + 1;
 
+  const values = Float32Array.from({ length: side * side }, () => Math.random());
+
+  return (u, v) => {
+    const x = u * cells;
+    const y = v * cells;
+
+    const x0 = Math.min(Math.floor(x), cells - 1);
+    const y0 = Math.min(Math.floor(y), cells - 1);
+
+    const fx = x - x0;
+    const fy = y - y0;
+
+    // smoother than straight lines between the values
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+
+    const a = values[y0 * side + x0] ?? 0;
+    const b = values[y0 * side + x0 + 1] ?? 0;
+    const c = values[(y0 + 1) * side + x0] ?? 0;
+    const d = values[(y0 + 1) * side + x0 + 1] ?? 0;
+
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  };
+}
+
+// 1 at edge 0, falling smoothly to 0 at the given width
+function line(edge: number, width: number): number {
+  const t = Math.min(Math.max(edge / width, 0), 1);
+
+  return 1 - t * t * (3 - 2 * t);
+}
+
+function toUrl(pixels: Uint8ClampedArray): Promise<string> {
   const canvas = document.createElement("canvas");
 
-  canvas.width = canvas.height = size;
+  canvas.width = canvas.height = SIZE;
 
   const ctx = canvas.getContext("2d");
 
   if (!ctx) {
-    throw new Error("crust.ts error: canvas is not available");
+    throw new Error("lava/crust.ts error: canvas is not available");
   }
 
-  ctx.drawImage(image, 0, 0, size, size);
+  const image = ctx.createImageData(SIZE, SIZE);
 
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  image.data.set(pixels);
 
-  if (!blob) {
-    throw new Error("crust.ts error: bitmap can't be created");
-  }
+  ctx.putImageData(image, 0, 0);
 
-  return URL.createObjectURL(blob);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) {
+        resolve(URL.createObjectURL(blob));
+      } else {
+        reject(new Error("lava/crust.ts error: bitmap can't be created"));
+      }
+    }, "image/png");
+  });
 }
 
 /**
- * @param element - element with the css of the game (.rubiks): the svg is read from its css variable
- *                  and the bitmap is set on it
- * @returns true when the bitmap is in use, false when the css stays with the svg
+ * @param root - main element of the game (.rubiks), the pictures are set on it as css variables
+ * @returns function removing them (and freeing the memory), undefined when the pictures could not be made
  */
-export default async function crust(element: HTMLElement): Promise<boolean> {
+export default async function crust(root: HTMLElement): Promise<(() => void) | undefined> {
   try {
-    const svgUrl = urlFromCss(window.getComputedStyle(element).getPropertyValue(SOURCE));
+    const coarse = scatter(COARSE);
+    const fine = scatter(FINE);
 
-    if (!svgUrl) {
-      throw new Error(`crust.ts error: css variable ${SOURCE} is not defined`);
+    const width = field(4);
+    const patches = field(4);
+
+    // how far every place is pushed aside before the nets are read: slow big waves and small quick ones, in both directions
+    const bendX = field(7);
+    const bendY = field(7);
+    const roughX = field(34);
+    const roughY = field(34);
+
+    const rock = new Uint8ClampedArray(SIZE * SIZE * 4);
+    const halo = new Uint8ClampedArray(SIZE * SIZE * 4);
+    const core = new Uint8ClampedArray(SIZE * SIZE * 4);
+
+    for (let y = 0; y < SIZE; y += 1) {
+      for (let x = 0; x < SIZE; x += 1) {
+        const u = x / SIZE;
+        const v = y / SIZE;
+
+        // the place the nets are read at: the real one pushed aside (in parts of the picture)
+        const pu = u + (bendX(u, v) - 0.5) * 0.11 + (roughX(u, v) - 0.5) * 0.016;
+        const pv = v + (bendY(u, v) - 0.5) * 0.11 + (roughY(u, v) - 0.5) * 0.016;
+
+        const big = nearest(coarse, pu * COARSE, pv * COARSE, 2);
+        const small = nearest(fine, pu * FINE, pv * FINE, 1);
+
+        // main cracks are wide in some places and hair-thin in others
+        const w = 0.3 + width(u, v) * 1.5;
+
+        // thin side cracks exist only in a few patches, and they are in units of the smaller plates: scaled to the big ones
+        const some = line(0.72 - patches(u, v), 0.2);
+        const thin = (small.edge * COARSE) / FINE;
+
+        const coreValue = Math.max(line(big.edge, 0.04 * w), some * 0.7 * line(thin, 0.02));
+
+        // glow: strong right at the crack, fading quickly, with a faint wide tail
+        const near = line(big.edge, 0.13 * w);
+        const far = line(big.edge, 0.34 * w);
+
+        const haloValue = Math.max(near * near * 0.95, far * far * 0.4, some * 0.45 * line(thin, 0.08));
+
+        const i = (y * SIZE + x) * 4;
+
+        // masks: only the transparency matters
+        halo[i + 3] = haloValue * 235;
+        core[i + 3] = coreValue * 255;
+
+        // rock: every plate its own dark grey, smaller plates inside of it a touch different, rough grain on top
+        const grey = 6 + big.shade * 15 + small.shade * 8 + Math.random() * Math.random() * 22;
+
+        rock[i] = grey + 2;
+        rock[i + 1] = grey;
+        rock[i + 2] = grey - 1;
+        rock[i + 3] = 255;
+      }
     }
 
-    element.style.setProperty(TARGET, `url("${await toBitmapUrl(svgUrl, SIZE)}")`);
+    const urls = await Promise.all([toUrl(rock), toUrl(halo), toUrl(core)]);
 
-    return true;
+    const names = ["--lava-rock", "--lava-halo", "--lava-core"];
+
+    names.forEach((name, i) => root.style.setProperty(name, `url("${urls[i]}")`));
+
+    // tells the css that the cracks are there: the plain glow of the slab can step back (see style.css)
+    root.style.setProperty("--lava-ready", "1");
+
+    return () => {
+      [...names, "--lava-ready"].forEach((name) => root.style.removeProperty(name));
+
+      urls.forEach((url) => URL.revokeObjectURL(url));
+    };
   } catch (e) {
-    console.log("crust.ts: staying with the svg crust", e);
-
-    return false;
+    console.log("lava/crust.ts: staying without the cracks", e);
   }
 }

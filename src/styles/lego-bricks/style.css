@@ -1,8 +1,8 @@
 /**
- * Lego bricks: every tile is a toy building brick seen from directly above, with 4 x 4 round studs.
+ * Lego bricks: every tile is a toy building brick seen from directly above, with 2 x 2 round studs.
  * Matt plastic in the colour of the tile, crisp corners which are only slightly rounded.
- * Only css: the 16 studs are NOT elements, they are one small picture of a stud (few gradients)
- * repeated 4 times in each direction (background-size: 25% 25%).
+ * Only css: the 4 studs are NOT elements, they are one small picture of a stud (few gradients)
+ * repeated 2 times in each direction (background-size: 50% 50%).
  */
 
 /* ---- shades of the plastic: the colours of the game, only white is a touch warmer and darker,
@@ -35,7 +35,7 @@
   /* crisp brick: corners rounded only a little, whatever the gap between the tiles is */
   border-radius: calc(var(--tile-size) * 0.045);
 
-  /* ---- one stud, drawn in one cell (a quarter of the tile), then repeated 4 x 4.
+  /* ---- one stud, drawn in one cell (a half of the side of the tile), then repeated 2 x 2.
      All circles are "ellipse X% X%" because a circle can't have its radius in percent (the cell is a square, so it is a circle).
      Layers from the top:
        1. top of the stud: flat disc in the colour of the tile, moved a hair to the bottom right
@@ -51,10 +51,10 @@
     radial-gradient(ellipse 36% 36% at 58% 58%, var(--stud-shadow) 55%, transparent 100%),
     linear-gradient(135deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0) 40%, rgb(0 0 0 / 0.1));
   background-size:
-    25% 25%,
-    25% 25%,
-    25% 25%,
-    25% 25%,
+    50% 50%,
+    50% 50%,
+    50% 50%,
+    50% 50%,
     100% 100%;
   background-repeat: repeat, repeat, repeat, repeat, no-repeat;
 
