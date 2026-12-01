@@ -270,7 +270,9 @@ class Rubiks {
 
       this.setAnimation(
         typeof storedEasing === "string" && Object.hasOwn(easings, storedEasing) ? storedEasing : DEFAULT_EASING,
-        typeof storedDuration === "string" && Object.hasOwn(DURATIONS, storedDuration) ? storedDuration : DEFAULT_DURATION,
+        typeof storedDuration === "string" && Object.hasOwn(DURATIONS, storedDuration)
+          ? storedDuration
+          : DEFAULT_DURATION,
       );
 
       const select = q<HTMLSelectElement>(this.parent, `select.duration`);
@@ -815,9 +817,7 @@ class Rubiks {
     section(
       "Two players",
       ["#", "Player", "Wins", "Best time"],
-      leaderboard
-        .wins(results)
-        .map((w, i) => [String(i + 1), w.name, String(w.wins), leaderboard.formatTime(w.best)]),
+      leaderboard.wins(results).map((w, i) => [String(i + 1), w.name, String(w.wins), leaderboard.formatTime(w.best)]),
       "No games yet. Win a game of two players to get here.",
     );
 
@@ -970,9 +970,7 @@ class Rubiks {
 
   showDialogBlock(block: DialogBlock) {
     if (!dialogBlocks.includes(block)) {
-      throw th(
-        `showDialogBlock() block >${block}< is not on the list of available blocks >${dialogBlocks.join(",")}<`,
-      );
+      throw th(`showDialogBlock() block >${block}< is not on the list of available blocks >${dialogBlocks.join(",")}<`);
     }
 
     dialogBlocks.forEach((b) => {

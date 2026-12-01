@@ -1,4 +1,5 @@
-# How to play 
+# How to play
+
 <img  alt="Image" src="https://github.com/user-attachments/assets/77b527d8-abed-47a3-b50a-d0245b3fc2f5" />
 
 # Modes
@@ -19,7 +20,6 @@ Game was written in around two days on holiday, just because it annoyed me that 
 ... basically in race.instantapp you can't do this:
 
 [rubix.webm](https://github.com/user-attachments/assets/95a2bd32-539d-4aa7-a986-fbd35280dd85)
-
 
 And I wanted multiplayer for my children.
 

@@ -79,7 +79,9 @@ describe("prepareRandomizedColorsSet", () => {
   it("is shuffled", () => {
     const a = prepareRandomizedColorsSet(7, false).join(",");
 
-    const different = Array.from({ length: 5 }, () => prepareRandomizedColorsSet(7, false).join(",")).some((b) => b !== a);
+    const different = Array.from({ length: 5 }, () => prepareRandomizedColorsSet(7, false).join(",")).some(
+      (b) => b !== a,
+    );
 
     assert.equal(different, true);
   });

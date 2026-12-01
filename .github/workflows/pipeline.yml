@@ -36,6 +36,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Formatting (prettier)
+        run: ./node_modules/.bin/prettier --config prettier.config.mts --check .
+
       - name: Typecheck
         run: pnpm run typecheck
 

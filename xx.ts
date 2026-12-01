@@ -153,6 +153,36 @@ pnpm run preprocessor
       description: `generate build/preprocessed.js: env vars from .env exposed to the browser (mask: EXPOSE_EXTRA_ENV_VARIABLES)`,
       confirm: false,
     },
+    [`style:check`]: {
+      command: `
+set -e
+./node_modules/.bin/prettier --config prettier.config.mts --check .
+      `,
+      description: `check formatting of all files with prettier, changes nothing (the same is executed in github actions)`,
+      confirm: false,
+    },
+    [`style:fix`]: {
+      command: `
+set -e
+
+cat <<EEE
+
+./node_modules/.bin/prettier --config prettier.config.mts --write .
+
+EEE
+./node_modules/.bin/prettier --config prettier.config.mts --write .
+`,
+      description: `format all files with prettier`,
+      confirm: false,
+    },
+    [`style:list`]: {
+      command: `
+set -e
+./node_modules/.bin/prettier --config prettier.config.mts --list-different .
+`,
+      description: `list files which prettier would change`,
+      confirm: false,
+    },
     ...setup,
   };
 };

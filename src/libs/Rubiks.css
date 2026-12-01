@@ -182,18 +182,58 @@
      Where (--dent-N-x / --dent-N-y) and how big (--dent-N-rx / --dent-N-ry, percent of the tile, 0.01% = no dent)
      is random for every tile, set in Matrix.ts. The five layers are multiplied (intersect): hole in any of them is a hole */
   -webkit-mask-image:
-    radial-gradient(ellipse var(--dent-1-rx, 0.01%) var(--dent-1-ry, 0.01%) at var(--dent-1-x, 0%) var(--dent-1-y, 0%), transparent 55%, #000 100%),
-    radial-gradient(ellipse var(--dent-2-rx, 0.01%) var(--dent-2-ry, 0.01%) at var(--dent-2-x, 0%) var(--dent-2-y, 0%), transparent 55%, #000 100%),
-    radial-gradient(ellipse var(--dent-3-rx, 0.01%) var(--dent-3-ry, 0.01%) at var(--dent-3-x, 0%) var(--dent-3-y, 0%), transparent 55%, #000 100%),
-    radial-gradient(ellipse var(--dent-4-rx, 0.01%) var(--dent-4-ry, 0.01%) at var(--dent-4-x, 0%) var(--dent-4-y, 0%), transparent 55%, #000 100%),
-    radial-gradient(ellipse var(--dent-5-rx, 0.01%) var(--dent-5-ry, 0.01%) at var(--dent-5-x, 0%) var(--dent-5-y, 0%), transparent 55%, #000 100%);
+    radial-gradient(
+      ellipse var(--dent-1-rx, 0.01%) var(--dent-1-ry, 0.01%) at var(--dent-1-x, 0%) var(--dent-1-y, 0%),
+      transparent 55%,
+      #000 100%
+    ),
+    radial-gradient(
+      ellipse var(--dent-2-rx, 0.01%) var(--dent-2-ry, 0.01%) at var(--dent-2-x, 0%) var(--dent-2-y, 0%),
+      transparent 55%,
+      #000 100%
+    ),
+    radial-gradient(
+      ellipse var(--dent-3-rx, 0.01%) var(--dent-3-ry, 0.01%) at var(--dent-3-x, 0%) var(--dent-3-y, 0%),
+      transparent 55%,
+      #000 100%
+    ),
+    radial-gradient(
+      ellipse var(--dent-4-rx, 0.01%) var(--dent-4-ry, 0.01%) at var(--dent-4-x, 0%) var(--dent-4-y, 0%),
+      transparent 55%,
+      #000 100%
+    ),
+    radial-gradient(
+      ellipse var(--dent-5-rx, 0.01%) var(--dent-5-ry, 0.01%) at var(--dent-5-x, 0%) var(--dent-5-y, 0%),
+      transparent 55%,
+      #000 100%
+    );
   -webkit-mask-composite: source-in;
   mask-image:
-    radial-gradient(ellipse var(--dent-1-rx, 0.01%) var(--dent-1-ry, 0.01%) at var(--dent-1-x, 0%) var(--dent-1-y, 0%), transparent 55%, #000 100%),
-    radial-gradient(ellipse var(--dent-2-rx, 0.01%) var(--dent-2-ry, 0.01%) at var(--dent-2-x, 0%) var(--dent-2-y, 0%), transparent 55%, #000 100%),
-    radial-gradient(ellipse var(--dent-3-rx, 0.01%) var(--dent-3-ry, 0.01%) at var(--dent-3-x, 0%) var(--dent-3-y, 0%), transparent 55%, #000 100%),
-    radial-gradient(ellipse var(--dent-4-rx, 0.01%) var(--dent-4-ry, 0.01%) at var(--dent-4-x, 0%) var(--dent-4-y, 0%), transparent 55%, #000 100%),
-    radial-gradient(ellipse var(--dent-5-rx, 0.01%) var(--dent-5-ry, 0.01%) at var(--dent-5-x, 0%) var(--dent-5-y, 0%), transparent 55%, #000 100%);
+    radial-gradient(
+      ellipse var(--dent-1-rx, 0.01%) var(--dent-1-ry, 0.01%) at var(--dent-1-x, 0%) var(--dent-1-y, 0%),
+      transparent 55%,
+      #000 100%
+    ),
+    radial-gradient(
+      ellipse var(--dent-2-rx, 0.01%) var(--dent-2-ry, 0.01%) at var(--dent-2-x, 0%) var(--dent-2-y, 0%),
+      transparent 55%,
+      #000 100%
+    ),
+    radial-gradient(
+      ellipse var(--dent-3-rx, 0.01%) var(--dent-3-ry, 0.01%) at var(--dent-3-x, 0%) var(--dent-3-y, 0%),
+      transparent 55%,
+      #000 100%
+    ),
+    radial-gradient(
+      ellipse var(--dent-4-rx, 0.01%) var(--dent-4-ry, 0.01%) at var(--dent-4-x, 0%) var(--dent-4-y, 0%),
+      transparent 55%,
+      #000 100%
+    ),
+    radial-gradient(
+      ellipse var(--dent-5-rx, 0.01%) var(--dent-5-ry, 0.01%) at var(--dent-5-x, 0%) var(--dent-5-y, 0%),
+      transparent 55%,
+      #000 100%
+    );
   mask-composite: intersect;
 }
 .rubiks > div.top > div > div > div {

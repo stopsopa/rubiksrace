@@ -1,0 +1,20 @@
+
+node_modules
+/coverage/
+/package.json
+pnpm-workspace.yaml
+pnpm-lock.yaml
+yarn.lock
+/var/
+/build/
+preprocessed.js
+vite.config.*
+
+# generated: transpiled from *.ts (pnpm run transpile) and copied from node_modules (pnpm run vendor)
+/src/**/*.js
+
+# copies of libraries, kept exactly as their authors formatted them
+/css/normalize.css
+/css/gcp-css.css
+/css/vanilla-tabs.css
+/src/vendor/
