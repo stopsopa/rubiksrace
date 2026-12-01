@@ -175,7 +175,7 @@ class Rubiks {
               <div class="checkbox-wrapper">
                 <input type="checkbox" id="rubiks-background" class="background-switch" />
                 <label for="rubiks-background">Animated background</label>
-                <div class="helper-text">Bricks slowly falling behind the boards.</div>
+                <div class="helper-text">Bricks slowly drifting behind the boards.</div>
               </div>
               <h2>Sound of your moves</h2>
               <p>Picking a sound plays it, "No sound" turns it off.</p>

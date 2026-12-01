@@ -1,6 +1,7 @@
 /**
- * Decoration behind the boards: tetris-like bricks made of tiles in the colours of the game, falling very slowly,
- * faded so they don't compete with the boards (they are visible only in the black areas and gaps between tiles).
+ * Decoration behind the boards: tetris-like bricks made of tiles in the colours of the game, drifting very slowly,
+ * half of them down and half up (the game is played from both sides of the screen), each tilted in its own direction
+ * and slowly turning. Faded, so they don't compete with the boards (they are visible only in the black areas around them).
  *
  * One <canvas> stretched over the whole game, drawn about 30 times per second (the movement is slow, more is not needed).
  * Nothing moves when the system setting "reduce motion" is on: bricks are just scattered and stay still.
@@ -30,6 +31,11 @@ const OPACITY_MAX = 0.22;
 const SPEED_MIN = 0.25;
 const SPEED_MAX = 0.7;
 
+// how fast the bricks turn around, in full turns per minute: each brick gets own speed between these two
+// and own direction (clockwise or the other way). Both 0 - they only keep their tilt
+const SPIN_MIN = 0.08;
+const SPIN_MAX = 0.5;
+
 // size of one tile of a brick, relative to the shorter side of the screen
 const TILE_MIN = 0.045;
 const TILE_MAX = 0.085;
@@ -42,12 +48,17 @@ const FRAME_MS = 1000 / 30;
 type Brick = {
   cells: [number, number][];
   colors: string[];
-  // position of the top left corner (px) and size of one tile (px)
+  // position of the centre of the brick (px) and size of one tile (px)
   x: number;
   y: number;
   tile: number;
-  // px per second
+  // px per second, positive - falls down, negative - goes up
   speed: number;
+  // tilt in radians and how fast it changes (radians per second)
+  angle: number;
+  spin: number;
+  // distance from the centre to the farthest corner (px): the brick is out of the screen when it is further than that
+  radius: number;
   opacity: number;
   // size of the brick in tiles
   cols: number;
@@ -218,18 +229,7 @@ export default class Background {
   create(anywhere: boolean): Brick {
     const shape = pick(SHAPES);
 
-    // turned by 0, 90, 180 or 270 degrees
-    let cells = shape.map(([c, r]): [number, number] => [c, r]);
-
-    for (let i = Math.floor(Math.random() * 4); i > 0; i -= 1) {
-      cells = cells.map(([c, r]): [number, number] => [-r, c]);
-    }
-
-    const minC = Math.min(...cells.map(([c]) => c));
-
-    const minR = Math.min(...cells.map(([, r]) => r));
-
-    cells = cells.map(([c, r]): [number, number] => [c - minC, r - minR]);
+    const cells = shape.map(([c, r]): [number, number] => [c, r]);
 
     const cols = Math.max(...cells.map(([c]) => c)) + 1;
 
@@ -237,15 +237,32 @@ export default class Background {
 
     const tile = Math.min(this.width, this.height) * random(TILE_MIN, TILE_MAX);
 
-    const brickHeight = rows * tile;
+    const radius = (Math.hypot(cols, rows) * tile) / 2;
+
+    // half of the bricks go up
+    const direction = Math.random() < 0.5 ? 1 : -1;
+
+    let y: number;
+
+    if (anywhere) {
+      y = random(-radius, this.height + radius);
+    } else {
+      // just behind the edge it comes from, some of them a bit later than others
+      const delay = random(0, this.height * 0.2);
+
+      y = direction === 1 ? -radius - delay : this.height + radius + delay;
+    }
 
     return {
       cells,
       colors: cells.map(() => pick(COLORS)),
-      x: random(-tile, this.width - (cols - 1) * tile),
-      y: anywhere ? random(-brickHeight, this.height) : -brickHeight - random(0, this.height * 0.2),
+      x: random(0, this.width),
+      y,
       tile,
-      speed: (this.height * random(SPEED_MIN, SPEED_MAX)) / 60,
+      speed: (direction * this.height * random(SPEED_MIN, SPEED_MAX)) / 60,
+      angle: random(0, Math.PI * 2),
+      spin: ((Math.random() < 0.5 ? 1 : -1) * random(SPIN_MIN, SPIN_MAX) * Math.PI * 2) / 60,
+      radius,
       opacity: random(OPACITY_MIN, OPACITY_MAX),
       cols,
       rows,
@@ -258,8 +275,10 @@ export default class Background {
 
       brick.y += brick.speed * seconds;
 
-      // fell out of the screen: new one comes from the top
-      if (brick.y > this.height) {
+      brick.angle += brick.spin * seconds;
+
+      // left the screen (through the bottom when falling, through the top when going up): new one comes in
+      if (brick.speed > 0 ? brick.y - brick.radius > this.height : brick.y + brick.radius < 0) {
         this.bricks[i] = this.create(false);
       }
     }
@@ -284,10 +303,21 @@ export default class Background {
 
       ctx.globalAlpha = brick.opacity;
 
-      brick.cells.forEach(([c, r], i) => {
-        const x = brick.x + c * brick.tile + gap / 2;
+      // tiles are drawn around the centre of the brick, turned by its tilt
+      ctx.save();
 
-        const y = brick.y + r * brick.tile + gap / 2;
+      ctx.translate(brick.x, brick.y);
+
+      ctx.rotate(brick.angle);
+
+      const left = (-brick.cols * brick.tile) / 2;
+
+      const top = (-brick.rows * brick.tile) / 2;
+
+      brick.cells.forEach(([c, r], i) => {
+        const x = left + c * brick.tile + gap / 2;
+
+        const y = top + r * brick.tile + gap / 2;
 
         ctx.fillStyle = brick.colors[i];
 
@@ -300,6 +330,8 @@ export default class Background {
         ctx.closePath();
         ctx.fill();
       });
+
+      ctx.restore();
     }
 
     ctx.globalAlpha = 1;

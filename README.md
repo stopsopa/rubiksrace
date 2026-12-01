@@ -44,7 +44,7 @@ pnpm run transpile          # xx transpile  - transpilation only, no typecheckin
 Burger button opens the menu with three tabs:
 
 - **Players** - single player / two players, names of the players
-- **Settings** - animated background on / off (bricks slowly falling behind the boards, [src/libs/Background.ts](src/libs/Background.ts)), size of the board (5 × 5 classic, 7 × 7, 9 × 9; the pattern is always 2 smaller), sound of the move, each player picks own one (or "No sound"). List of sounds: [src/libs/moveSounds.ts](src/libs/moveSounds.ts)
+- **Settings** - animated background on / off (tilted bricks slowly drifting up and down behind the boards, [src/libs/Background.ts](src/libs/Background.ts)), size of the board (5 × 5 classic, 7 × 7, 9 × 9; the pattern is always 2 smaller), sound of the move, each player picks own one (or "No sound"). List of sounds: [src/libs/moveSounds.ts](src/libs/moveSounds.ts)
 - **Leaderboard** - wins of each player in two players games and the best times of single player games (separately for each size of the board)
 
 In two players mode the menu can be turned to the other player with a finger: drag the strip at its top
