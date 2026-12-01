@@ -2,10 +2,17 @@ import isObject from "./isObject.ts";
 
 const th = (msg: string) => new Error(`SoundsSet error: ${msg}`);
 
-class SoundsSet {
-  list: Record<string, string>;
+/**
+ * Set of named short sounds.
+ *
+ * Nothing is downloaded until preload(name) or play(name) is called for the given sound,
+ * so the list can be longer than what is really used.
+ */
+class SoundsSet<N extends string = string> {
+  list: Record<N, string>;
+  preloaded: Partial<Record<N, HTMLAudioElement>> = {};
 
-  constructor(list: Record<string, string>) {
+  constructor(list: Record<N, string>) {
     if (!isObject(list)) {
       throw th(`list is not an object`);
     }
@@ -15,19 +22,37 @@ class SoundsSet {
     }
 
     this.list = list;
-
-    Object.values(this.list).forEach((url) => fetch(url));
   }
 
-  randomPlay(name: string) {
-    const url = this.list[name];
+  /**
+   * Downloads the sound in advance, to play it without delay later
+   */
+  preload(name: N): HTMLAudioElement {
+    let audio = this.preloaded[name];
 
-    if (typeof url !== "string") {
-      throw th(`found url is not a string`);
+    if (!audio) {
+      const url = this.list[name];
+
+      if (typeof url !== "string") {
+        throw th(`sound >${name}< is not defined`);
+      }
+
+      audio = new Audio(url);
+
+      audio.preload = "auto";
+
+      this.preloaded[name] = audio;
     }
 
-    const audio = new Audio(url);
-    audio.play();
+    return audio;
+  }
+
+  play(name: N) {
+    // copy of the element: the same sound can overlap itself (two players tapping at the same time)
+    const audio = this.preload(name).cloneNode() as HTMLAudioElement;
+
+    // browser can refuse to play (no interaction with the page yet, muted tab...): not a reason to crash
+    audio.play().catch(() => {});
   }
 
   get() {

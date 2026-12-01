@@ -27,6 +27,20 @@ export type RubiksOptions = {
   stateSet: (key: string, value: string) => void;
 };
 
+// sounds available for the move of a tile, only the one chosen in MOVE_SOUND is downloaded
+const clickSounds = {
+  "pop-pff": "https://stopsopa.github.io/sounds/click/pop-low.wav",
+  "pop-funny": "https://stopsopa.github.io/sounds/click/mixkit-electric-pop-2365.wav",
+  pop: "https://stopsopa.github.io/sounds/click/QKTA234-pop.mp3",
+  "pop-high": "https://stopsopa.github.io/sounds/click/pop-high.wav",
+  arcade1: "https://stopsopa.github.io/sounds/click/index.wav",
+  arcade2: "https://stopsopa.github.io/sounds/click/506288-SBsfi2-Simple_Arcade_Select_002.mp3",
+  pruiii: "https://stopsopa.github.io/sounds/click/pruiii.wav",
+};
+
+// played every time a tile (or a row of tiles) moves, change it to any key of clickSounds
+const MOVE_SOUND: keyof typeof clickSounds = "pop";
+
 type DialogBlock = "opt" | "win";
 
 const dialogBlocks: DialogBlock[] = ["opt", "win"];
@@ -39,7 +53,7 @@ class Rubiks {
   rows: number;
   confetti: Confetti;
   soundWin: SoundsRandom;
-  soundAction: SoundsSet;
+  soundAction: SoundsSet<keyof typeof clickSounds>;
   modalOptions!: Modal;
   // board of player 2 (top), pattern (mid), board of player 1 (bot)
   mt!: Matrix;
@@ -152,15 +166,9 @@ class Rubiks {
       "https://stopsopa.github.io/sounds/win/hiya-2259.wav",
     ]);
 
-    this.soundAction = new SoundsSet({
-      "pop-pff": "https://stopsopa.github.io/sounds/click/pop-low.wav",
-      "pop-funny": "https://stopsopa.github.io/sounds/click/mixkit-electric-pop-2365.wav",
-      pop: "https://stopsopa.github.io/sounds/click/QKTA234-pop.mp3",
-      "pop-high": "https://stopsopa.github.io/sounds/click/pop-high.wav",
-      arcade1: "https://stopsopa.github.io/sounds/click/index.wav",
-      arcade2: "https://stopsopa.github.io/sounds/click/506288-SBsfi2-Simple_Arcade_Select_002.mp3",
-      pruiii: "https://stopsopa.github.io/sounds/click/pruiii.wav",
-    });
+    this.soundAction = new SoundsSet(clickSounds);
+
+    this.soundAction.preload(MOVE_SOUND);
 
     this.init();
   }
@@ -202,11 +210,19 @@ class Rubiks {
       });
     }
 
-    this.mt = new Matrix("top", q(this.parent, ".top"), this.rows, false, () => this.checkPlayer2());
+    this.mt = new Matrix("top", q(this.parent, ".top"), this.rows, false, () => {
+      this.soundAction.play(MOVE_SOUND);
+
+      this.checkPlayer2();
+    });
 
     this.mm = new Matrix("mid", q(this.parent, ".mid"), this.rows - 2, true);
 
-    this.mb = new Matrix("bot", q(this.parent, ".bot"), this.rows, false, () => this.checkPlayer1());
+    this.mb = new Matrix("bot", q(this.parent, ".bot"), this.rows, false, () => {
+      this.soundAction.play(MOVE_SOUND);
+
+      this.checkPlayer1();
+    });
 
     const { internalEvent, unmountEvent } = resizeEvent(this.parent, () => this.layout());
 

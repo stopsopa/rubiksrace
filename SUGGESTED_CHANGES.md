@@ -19,24 +19,17 @@ Later: padding at the bottom edge, menu button (burger) instead of the cog, opti
 
 ## 1. The game
 
-### 1.5 🟠 Seven "click" sounds are downloaded on every start and never played
+### 1.5 🟠 Win sound is "preloaded" with `fetch()`, which does not guarantee anything
 
-**Where:** `src/libs/Rubiks.ts` `this.soundAction = new SoundsSet({...})`, `src/libs/SoundsSet.ts`, `src/libs/SoundsRandom.ts`.
+**Where:** `src/libs/SoundsRandom.ts`.
 
 **Problem:**
 
-- `SoundsSet` constructor does `fetch()` of 7 files, but `soundAction.randomPlay()` is never called: pure waste of transfer on every page load.
-- `SoundsRandom`: `nextPreload()` / `nextPlay()` are never used, `nextPreload()` in the constructor downloads one extra file.
+- `nextPreload()` / `nextPlay()` are never used, `nextPreload()` in the constructor downloads one extra file.
 - Preloading with `fetch()` does not guarantee that `new Audio(url)` will reuse it (depends on cache headers), so the win sound can still be late.
 - `audio.play()` returns a promise which rejects when the browser blocks the sound, and nobody catches it.
 
-**Solution (pick one for the click sounds):**
-
-- a) delete `soundAction` from `Rubiks.ts` and delete `SoundsSet.ts`, or
-- b) really use it: call `this.soundAction.randomPlay("pop")` from the `compare` callbacks, only when a tile moved
-  (`Matrix` would have to tell if the click changed anything).
-
-For `SoundsRandom.ts` keep one preloaded `Audio` element instead of `fetch()`:
+**Solution:** keep one preloaded `Audio` element instead of `fetch()` (the same idea as already used in `SoundsSet.ts` for the sound of the move):
 
 ```ts
 class SoundsRandom {

@@ -28,7 +28,8 @@ class Matrix {
   parent: HTMLElement;
   rows: number;
   central: boolean;
-  compare?: () => void;
+  // called after every click which moved at least one tile
+  onMove?: () => void;
   th: (msg: string) => Error;
   m: Cell[][] = [];
   boxSpan?: number;
@@ -36,7 +37,7 @@ class Matrix {
   boxWidth?: number;
   event?: (e: Event) => void;
 
-  constructor(name: string, element: HTMLElement, rows: number, central: boolean = false, compare?: () => void) {
+  constructor(name: string, element: HTMLElement, rows: number, central: boolean = false, onMove?: () => void) {
     this.th = thFactory(`Matrix.ts ${name}`);
 
     if (!isElement(element)) {
@@ -53,7 +54,7 @@ class Matrix {
 
     this.central = central;
 
-    this.compare = compare;
+    this.onMove = onMove;
 
     this.init();
   }
@@ -159,6 +160,13 @@ class Matrix {
 
       const { row: blankrow, col: blankcol } = blank;
 
+      // false when the click was not in the row or the column of the blank: nothing to move
+      const moved = clickedrow === blankrow || clickedcol === blankcol;
+
+      if (!moved) {
+        return;
+      }
+
       if (clickedrow === blankrow) {
         if (clickedcol > blankcol) {
           moveLeft(this.m, clickedrow, clickedcol, blankcol);
@@ -176,7 +184,7 @@ class Matrix {
 
       this.updateTopLeft();
 
-      this.compare?.();
+      this.onMove?.();
     };
 
     this.parent.addEventListener("touchstart", event);
