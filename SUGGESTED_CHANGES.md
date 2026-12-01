@@ -19,41 +19,36 @@ Later: padding at the bottom edge, menu button (burger) instead of the cog, opti
 
 ## 1. The game
 
-### 1.7 🟠 State of the game lives in the DOM (win = comparison of `class` attributes)
+### 1.7 🟢 Logic of a click is still not unit tested
 
-**Where:** `src/libs/Rubiks.ts` `compareElements()`, `src/libs/Matrix.ts` (`m` is a matrix of DOM elements).
+**Where:** `src/libs/Matrix.ts` `mountEvents()`.
 
-**Problem:** two tiles are "the same colour" when `a.getAttribute("class") === b.getAttribute("class")`.
-The moment anybody adds a second class to a tile (animation, highlight of the correct tile, hint...) the win detection silently stops working.
-It is also why the logic of the game can't be unit tested without a browser: only the `move*` functions have tests, not "click → new state → win".
+**Problem:** colours are now kept in the model (`Matrix.colors()`), and win detection compares only them. But "click on row/col → new matrix"
+still lives inside the event handler, so the only tested parts are `move*()` and `compare()`, not the decision which of them to call.
 
-**Solution:** keep colours in the model, DOM only draws it.
+**Solution:** move that decision to a pure function in its own file and test it with `node:test`:
 
 ```ts
-// Matrix.ts
-type Tile = { color: Color; element: HTMLElement };
+// src/libs/click.ts
+/** returns true when anything moved */
+export default function click<T>(m: (T | Blank)[][], row: number, col: number): boolean {
+  const blank = findBLANK(m);
 
-export type Cell = Tile | Blank;
+  if (!blank || (row === blank.row && col === blank.col) || (row !== blank.row && col !== blank.col)) {
+    return false;
+  }
 
-// randomizeColors(): instead of only adding the class
-this.m[row][col] = { color, element };
-element.classList.add(String(map[color]));
+  if (row === blank.row) {
+    col > blank.col ? moveLeft(m, row, col, blank.col) : moveRight(m, row, col, blank.col);
+  } else {
+    row > blank.row ? moveUp(m, col, row, blank.row) : moveDown(m, col, row, blank.row);
+  }
 
-// new method: what the rules of the game care about
-colors(): (Color | Blank)[][] {
-  return this.m.map((row) => row.map((cell) => (cell === BLANK ? BLANK : cell.color)));
+  return true;
 }
 ```
 
-```ts
-// Rubiks.ts
-function isSolved(pattern: Matrix, board: Matrix) {
-  return compare(pattern.colors(), board.colors(), (a, b) => a === b);
-}
-```
-
-Next step (optional): move "click on row/col → new matrix" to a pure function `click(m, row, col)` in its own file and test it in `node:test`
-together with `compare()`: the whole game logic covered without a browser.
+`Matrix.ts` then calls `if (click(this.m, clickedrow, clickedcol)) { this.onMove?.(); this.updateTopLeft(); }`.
 
 ### 1.8 🟠 Random gif for the winner is not filtered for children
 
@@ -125,7 +120,7 @@ Small things, each is a one line deletion:
 | `src/rubiks-mount.entry.ts` | `console.log("window.instance", ...)` on every start | delete |
 | `build/preprocessed.js` (template in `libs/preprocessor.js`) | `log("const env = window.env")` on every start, `window.log` global | delete both from the template |
 | `src/libs/log.ts` | `try/catch` around creating an arrow function can never catch anything | `export default (...args: unknown[]) => console.log("rubiks.js log", ...args);` |
-| `SUGGESTED_CHANGES.md` | points 1.1 (keys `1` / `2` only with `?debug`), 1.2 (round is finished after the win, Esc does not close the win dialog), 1.3 (names of the players as text, not html), 1.4 (fallback image and preloading of the gif), 1.5 (sounds: sound of the move, win sound preloaded in `<audio>`), 1.6 (`pointerdown` + cell from coordinates) and 1.9 (tiles not centred) are implemented, numbers are skipped | nothing |
+| `SUGGESTED_CHANGES.md` | points 1.1 (keys `1` / `2` only with `?debug`), 1.2 (round is finished after the win, Esc does not close the win dialog), 1.3 (names of the players as text, not html), 1.4 (fallback image and preloading of the gif), 1.5 (sounds: sound of the move, win sound preloaded in `<audio>`), 1.6 (`pointerdown` + cell from coordinates), 1.7 (colours in the model, DOM only draws) and 1.9 (tiles not centred) are implemented, numbers are skipped | nothing |
 | `src/libs/resizeEvent.ts` | the callback is executed twice (`requestAnimationFrame` × 2), `window resize` and `document scroll` listeners duplicate `ResizeObserver` | leave only `ResizeObserver` and one `requestAnimationFrame` |
 | `src/game.html` | `.parent { display: fixed; }` is not valid css (ignored by the browser), `<title>Document</title>` | `position: fixed; inset: 0;` and `<title>Rubik's Race</title>` |
 | `src/index.html` | `<script src="/js/github.js">`: file is not in this repository, 404 locally (exists only on stopsopa.github.io) | accept or use the absolute url `https://stopsopa.github.io/js/github.js` |

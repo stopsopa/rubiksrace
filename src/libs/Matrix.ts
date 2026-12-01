@@ -6,7 +6,7 @@ import prepareRandomizedColorsSet from "./prepareRandomizedColorsSet.ts";
 
 import thFactory from "./thFactory.ts";
 
-import { BLANK, map, type Blank } from "./constants.ts";
+import { BLANK, map, type Blank, type Color } from "./constants.ts";
 
 import moveLeft from "./moveLeft.ts";
 
@@ -18,7 +18,10 @@ import moveDown from "./moveDown.ts";
 
 import findBLANK from "./findBLANK.ts";
 
-export type Cell = HTMLElement | Blank;
+// colour is what the rules of the game care about, element only draws it
+export type Tile = { color: Color; element: HTMLElement };
+
+export type Cell = Tile | Blank;
 
 class Matrix {
   name: string;
@@ -60,9 +63,7 @@ class Matrix {
   }
 
   init() {
-    this.m = produceDomElementsForMatrix(this.parent, this.rows);
-
-    this.randomizeColors();
+    this.m = this.randomizeColors(produceDomElementsForMatrix(this.parent, this.rows));
 
     this.updateTopLeft();
 
@@ -105,24 +106,34 @@ class Matrix {
     }
   }
 
-  randomizeColors() {
+  /**
+   * Gives random colour to each of the elements, one of them (not in the pattern) becomes the BLANK
+   */
+  randomizeColors(elements: HTMLElement[][]): Cell[][] {
     const well = prepareRandomizedColorsSet(this.rows, this.central);
 
-    this.iterate((element, row, col) => {
-      if (element === BLANK) {
-        return true;
-      }
+    return elements.map((row) =>
+      row.map((element): Cell => {
+        const color = well.shift();
 
-      const color = well.shift();
+        if (color === BLANK || color === undefined) {
+          this.parent.removeChild(element);
 
-      if (color === BLANK || color === undefined) {
-        this.parent.removeChild(element);
-        this.m[row][col] = BLANK;
-      } else {
+          return BLANK;
+        }
+
         element.classList.add(String(map[color]));
-      }
-      return true;
-    });
+
+        return { color, element };
+      }),
+    );
+  }
+
+  /**
+   * State of the board as the rules of the game see it: only colours, no DOM
+   */
+  colors(): (Color | Blank)[][] {
+    return this.m.map((row) => row.map((cell) => (cell === BLANK ? BLANK : cell.color)));
   }
 
   updateTopLeft() {
@@ -131,11 +142,11 @@ class Matrix {
     if (typeof boxSpan !== "number" || !Number.isInteger(boxSpan)) {
       return;
     }
-    this.iterate((element, row, col) => {
-      if (element) {
-        element.style.top = `${row * boxSpan}px`;
+    this.iterate((cell, row, col) => {
+      if (cell !== BLANK) {
+        cell.element.style.top = `${row * boxSpan}px`;
 
-        element.style.left = `${col * boxSpan}px`;
+        cell.element.style.left = `${col * boxSpan}px`;
       }
       return true;
     });

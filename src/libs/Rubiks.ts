@@ -1,6 +1,6 @@
 import thFactory from "./thFactory.ts";
 
-import Matrix, { type Cell } from "./Matrix.ts";
+import Matrix from "./Matrix.ts";
 
 import resizeEvent from "./resizeEvent.ts";
 
@@ -396,7 +396,7 @@ class Rubiks {
       return;
     }
 
-    if (compareElements(this.mm.m, this.mb.m) || force) {
+    if (isSolved(this.mm, this.mb) || force) {
       this.finished = true;
 
       this.optionsOpen("win");
@@ -421,7 +421,7 @@ class Rubiks {
       return;
     }
 
-    if (compareElements(this.mm.m, this.mt.m) || force) {
+    if (isSolved(this.mm, this.mt) || force) {
       this.finished = true;
 
       this.optionsOpen("win");
@@ -533,16 +533,11 @@ class Rubiks {
 }
 
 /**
- * Pattern (small) has only tiles, board (big) has tiles and one BLANK
+ * true when the central part of the board has the same colours as the pattern.
+ * Only colours kept in the model are compared, what is in the DOM (classes of the tiles) doesn't matter.
  */
-function compareElements(small: Cell[][], big: Cell[][]) {
-  return compare(small, big, (a, b) => {
-    if (a === 0 || b === 0) {
-      return a === b;
-    } else {
-      return a.getAttribute("class") === b.getAttribute("class");
-    }
-  });
+function isSolved(pattern: Matrix, board: Matrix) {
+  return compare(pattern.colors(), board.colors(), (a, b) => a === b);
 }
 
 export default Rubiks;
