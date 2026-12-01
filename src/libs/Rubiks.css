@@ -44,6 +44,9 @@
 }
 .rubiks.single {
   padding-top: 0;
+  /* one player: more air between the pattern and the board than between the rows of tiles,
+     so they read as two separate things (with two players the pattern sits tight between the boards) */
+  --section-gap: 24px;
 }
 /* single player on a wide screen (set by Rubiks.ts layout()): pattern on the left, board on the right */
 .rubiks.single.side-by-side {
