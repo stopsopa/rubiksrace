@@ -39,6 +39,21 @@ pnpm run transpile          # xx transpile  - transpilation only, no typecheckin
 /bin/bash test.sh           # unit tests (node:test, straight from *.test.ts files)
 ```
 
+## Debug mode
+
+Add `?debug` to the url: http://localhost:4292/src/game.html?debug (works the same on the deployed version).
+
+It turns on keyboard shortcuts which are off during the normal game:
+
+| key | what it does                                                      |
+| --- | ----------------------------------------------------------------- |
+| `1` | announces win of player 1 (bottom board) without solving anything |
+| `2` | announces win of player 2 (top board) without solving anything    |
+
+Useful to see the "you win" dialog, confetti and sounds without playing. Keys are ignored while typing in the fields of the options dialog.
+
+## No bundler
+
 There is no bundler: game is written in TypeScript, each `src/**/*.ts` file is transpiled by `tsc` to `*.js` file
 right next to the original (those `*.js` files are not committed) and the browser loads them one by one as native ES modules,
 following the imports, starting from `<script type="module" src="./rubiks-mount.entry.js">` in [src/game.html](src/game.html).

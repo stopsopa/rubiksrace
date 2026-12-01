@@ -19,31 +19,6 @@ Later: padding at the bottom edge, menu button (burger) instead of the cog, opti
 
 ## 1. The game
 
-### 1.1 🔴 Keys `1` and `2` force the win, also while typing a name of the player
-
-**Where:** `src/libs/Rubiks.ts`, block `// keybindings` in `init()`.
-
-**Problem:** `keydown` listener on `document` calls `checkPlayer1(true)` / `checkPlayer2(true)` which skips the comparison and announces the win.
-It is a debug leftover. Because it listens on the whole document it also fires when you type in the "Player 1" / "Player 2"
-inputs in the options dialog: name `Tom2` shows "you win" in the middle of typing. On a computer any accidental `1` / `2` ends the game.
-
-**Solution:** remove the block, or keep it only for development:
-
-```ts
-// keybindings - only with ?debug in the url
-if (new URLSearchParams(location.search).has("debug")) {
-  const event = (e: KeyboardEvent) => {
-    if (e.target instanceof HTMLInputElement) {
-      return;
-    }
-    if (e.key === "1") this.checkPlayer1(true);
-    if (e.key === "2") this.checkPlayer2(true);
-  };
-  document.addEventListener("keydown", event);
-  unmountEvents.push(() => document.removeEventListener("keydown", event));
-}
-```
-
 ### 1.2 🔴 After the win the game is not finished: dialog can be closed with Esc and the loser can keep playing
 
 **Where:** `src/libs/Rubiks.ts` `checkPlayer1()` / `checkPlayer2()`, `src/libs/Modal.ts`.
@@ -329,7 +304,7 @@ Small things, each is a one line deletion:
 | `src/rubiks-mount.entry.ts` | `console.log("window.instance", ...)` on every start | delete |
 | `build/preprocessed.js` (template in `libs/preprocessor.js`) | `log("const env = window.env")` on every start, `window.log` global | delete both from the template |
 | `src/libs/log.ts` | `try/catch` around creating an arrow function can never catch anything | `export default (...args: unknown[]) => console.log("rubiks.js log", ...args);` |
-| `SUGGESTED_CHANGES.md` | point 1.9 (tiles not centred) was implemented together with the new layout, number is skipped | nothing |
+| `SUGGESTED_CHANGES.md` | points 1.1 (keys `1` / `2` only with `?debug`) and 1.9 (tiles not centred) are implemented, numbers are skipped | nothing |
 | `src/libs/resizeEvent.ts` | the callback is executed twice (`requestAnimationFrame` × 2), `window resize` and `document scroll` listeners duplicate `ResizeObserver` | leave only `ResizeObserver` and one `requestAnimationFrame` |
 | `src/game.html` | `.parent { display: fixed; }` is not valid css (ignored by the browser), `<title>Document</title>` | `position: fixed; inset: 0;` and `<title>Rubik's Race</title>` |
 | `src/index.html` | `<script src="/js/github.js">`: file is not in this repository, 404 locally (exists only on stopsopa.github.io) | accept or use the absolute url `https://stopsopa.github.io/js/github.js` |

@@ -186,9 +186,15 @@ class Rubiks {
 
     this.unmountResize = unmountEvent;
 
-    // keybindings
-    {
+    // keybindings - only with ?debug in the url (see "Debug mode" in README.md)
+    //   1 - announce win of player 1
+    //   2 - announce win of player 2
+    if (new URLSearchParams(window.location.search).has("debug")) {
       const event = (e: KeyboardEvent) => {
+        // typing "1" or "2" in the name of the player is not a shortcut
+        if (e.target instanceof HTMLInputElement) {
+          return;
+        }
         switch (e.key) {
           case "1":
             this.checkPlayer1(true);
