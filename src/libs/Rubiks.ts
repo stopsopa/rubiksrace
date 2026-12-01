@@ -112,7 +112,7 @@ class Rubiks {
       getImage: async (imagebox) => {
         imagebox.innerHTML = "";
         const img = document.createElement("img");
-        img.src = `https://stopsopa.github.io/sounds/img/youwin.jpg`;
+        img.src = new URL("../img/youwin.jpg", import.meta.url).href;
         imagebox.appendChild(img);
       },
       stateGet: () => undefined,

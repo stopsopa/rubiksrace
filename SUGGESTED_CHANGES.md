@@ -19,50 +19,6 @@ Later: padding at the bottom edge, menu button (burger) instead of the cog, opti
 
 ## 1. The game
 
-### 1.4 🟠 Failing giphy leaves an empty "you win" dialog and an unhandled rejection
-
-**Where:** `src/rubiks-mount.entry.ts` `getImage()`, `src/libs/Rubiks.ts` `optionsOpen()` (`this.opt.getImage(...)` is not awaited, no catch).
-
-**Problem:** the beta giphy key is limited (around 100 requests per hour) and needs network. When the request fails the promise rejects,
-nobody catches it, and the dialog shows an empty 200x200 box. The image also pops in late: request starts only after the win.
-
-**Solution:** fallback to the image which is already in the repository, plus fetch the next image in advance:
-
-```ts
-// src/rubiks-mount.entry.ts
-const FALLBACK = new URL("./img/youwin.jpg", import.meta.url).href;
-
-let next: Promise<string> | undefined;
-
-function preload() {
-  next = giphyRandom(GIPHY_API_KEY!, "you win meme")
-    .then((url) => {
-      new Image().src = url; // warm up the browser cache
-      return url;
-    })
-    .catch(() => FALLBACK);
-}
-
-preload();
-
-async function getImage(imagebox: HTMLElement) {
-  imagebox.innerHTML = "";
-
-  const img = document.createElement("img");
-
-  img.src = (await next) ?? FALLBACK;
-
-  img.onerror = () => (img.src = FALLBACK);
-
-  imagebox.appendChild(img);
-
-  preload(); // for the next round
-}
-```
-
-Also change the default `getImage` in `Rubiks.ts` from `https://stopsopa.github.io/sounds/img/youwin.jpg` to the same local file,
-and delete one of the two identical files `src/youwin.jpg` / `src/img/youwin.jpg` (nothing references either of them today).
-
 ### 1.5 🟠 Seven "click" sounds are downloaded on every start and never played
 
 **Where:** `src/libs/Rubiks.ts` `this.soundAction = new SoundsSet({...})`, `src/libs/SoundsSet.ts`, `src/libs/SoundsRandom.ts`.
@@ -247,7 +203,7 @@ Small things, each is a one line deletion:
 | `src/rubiks-mount.entry.ts` | `console.log("window.instance", ...)` on every start | delete |
 | `build/preprocessed.js` (template in `libs/preprocessor.js`) | `log("const env = window.env")` on every start, `window.log` global | delete both from the template |
 | `src/libs/log.ts` | `try/catch` around creating an arrow function can never catch anything | `export default (...args: unknown[]) => console.log("rubiks.js log", ...args);` |
-| `SUGGESTED_CHANGES.md` | points 1.1 (keys `1` / `2` only with `?debug`), 1.2 (round is finished after the win, Esc does not close the win dialog), 1.3 (names of the players as text, not html) and 1.9 (tiles not centred) are implemented, numbers are skipped | nothing |
+| `SUGGESTED_CHANGES.md` | points 1.1 (keys `1` / `2` only with `?debug`), 1.2 (round is finished after the win, Esc does not close the win dialog), 1.3 (names of the players as text, not html), 1.4 (fallback image and preloading of the gif) and 1.9 (tiles not centred) are implemented, numbers are skipped | nothing |
 | `src/libs/resizeEvent.ts` | the callback is executed twice (`requestAnimationFrame` × 2), `window resize` and `document scroll` listeners duplicate `ResizeObserver` | leave only `ResizeObserver` and one `requestAnimationFrame` |
 | `src/game.html` | `.parent { display: fixed; }` is not valid css (ignored by the browser), `<title>Document</title>` | `position: fixed; inset: 0;` and `<title>Rubik's Race</title>` |
 | `src/index.html` | `<script src="/js/github.js">`: file is not in this repository, 404 locally (exists only on stopsopa.github.io) | accept or use the absolute url `https://stopsopa.github.io/js/github.js` |
@@ -485,9 +441,9 @@ remove `declare function env` from `src/globals.d.ts`, and `build/` directory is
 **Where:** `.env` (committed), copied to `build/preprocessed.js` and visible to every player.
 
 **Problem:** not really a leak: a key used by the browser is public by definition, and this is a rate limited beta key. But anybody can copy it and burn your limit
-(then 1.4 matters: the win dialog would be empty).
+(the game then shows the fallback image `src/img/youwin.jpg`).
 
-**Solution:** nothing to do in the code beyond the fallback from 1.4. Just don't reuse this key anywhere else, and if the limit gets abused, rotate it in the giphy dashboard and change `.env`.
+**Solution:** nothing to do in the code, the fallback image is already there. Just don't reuse this key anywhere else, and if the limit gets abused, rotate it in the giphy dashboard and change `.env`.
 
 ### 3.6 🟢 Stricter TypeScript
 

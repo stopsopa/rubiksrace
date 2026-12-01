@@ -8,16 +8,41 @@ if (!GIPHY_API_KEY) {
   throw new Error(`rubiks-mount.entry.ts error: GIPHY_API_KEY not defined`);
 }
 
+// image from the repository, used when giphy is not available (no network, limit of the api key exceeded...)
+const FALLBACK = new URL("./img/youwin.jpg", import.meta.url).href;
+
+// url of the image for the next win, requested in advance to have it ready the moment somebody wins
+let next: Promise<string> | undefined;
+
+function preload() {
+  next = giphyRandom(GIPHY_API_KEY!, "you win meme")
+    .then((url) => {
+      new Image().src = url; // warm up the browser cache
+
+      return url;
+    })
+    .catch(() => FALLBACK);
+}
+
+preload();
+
 async function getImage(imagebox: HTMLElement) {
   imagebox.innerHTML = "";
 
-  const src = await giphyRandom(GIPHY_API_KEY!, "you win meme");
-
   const img = document.createElement("img");
 
-  img.src = src;
+  // giphy answered with the url, but the image itself can't be loaded
+  img.onerror = () => {
+    img.onerror = null;
+
+    img.src = FALLBACK;
+  };
+
+  img.src = (await next) ?? FALLBACK;
 
   imagebox.appendChild(img);
+
+  preload(); // for the next round
 }
 
 window.instance = rubiks(document.querySelector<HTMLElement>(".rubiks"), {
