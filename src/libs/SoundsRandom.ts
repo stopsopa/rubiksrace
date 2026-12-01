@@ -1,52 +1,40 @@
+/**
+ * Plays random sound from the list.
+ *
+ * One sound is always prepared in advance (browser downloads it into its own <audio> element),
+ * so randomPlay() starts without waiting for the network.
+ */
 class SoundsRandom {
   list: string[];
-  length: number;
-  preloadedRandom: string = "";
-  preloadedNext: number = -1;
-  preloadedCache: Record<string, Promise<Response>> = {};
+  next: HTMLAudioElement;
 
   constructor(list: string[]) {
-    this.list = list;
-    this.length = list.length;
-
-    this.randomPreload();
-    this.nextPreload();
-  }
-
-  nextPreload() {
-    this.preloadedNext += 1;
-    if (!this.list[this.preloadedNext]) {
-      this.preloadedNext = 0;
+    if (!Array.isArray(list) || list.length === 0) {
+      throw new Error(`SoundsRandom error: list should be an array with more than 0 elements`);
     }
-    this._preaload(this.list[this.preloadedNext]);
+
+    this.list = list;
+
+    this.next = this.prepare();
   }
 
-  randomPreload() {
-    this.preloadedRandom = getRandom(this.list);
-    this._preaload(this.preloadedRandom);
+  /**
+   * Picks random sound and starts downloading it
+   */
+  prepare(): HTMLAudioElement {
+    const audio = new Audio(this.list[Math.floor(Math.random() * this.list.length)]);
+
+    audio.preload = "auto";
+
+    return audio;
   }
 
   randomPlay() {
-    const audio = new Audio(this.preloadedRandom);
-    audio.play();
-    this.randomPreload();
-  }
+    // browser can refuse to play (no interaction with the page yet, muted tab...): not a reason to crash
+    this.next.play().catch(() => {});
 
-  nextPlay() {
-    const audio = new Audio(this.list[this.preloadedNext]);
-    audio.play();
-    this.nextPreload();
+    this.next = this.prepare();
   }
-
-  _preaload(url: string) {
-    if (!this.preloadedCache[url]) {
-      this.preloadedCache[url] = fetch(url);
-    }
-  }
-}
-
-function getRandom<T>(list: T[]): T {
-  return list[Math.floor(Math.random() * list.length)];
 }
 
 export default SoundsRandom;

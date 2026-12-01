@@ -19,41 +19,6 @@ Later: padding at the bottom edge, menu button (burger) instead of the cog, opti
 
 ## 1. The game
 
-### 1.5 🟠 Win sound is "preloaded" with `fetch()`, which does not guarantee anything
-
-**Where:** `src/libs/SoundsRandom.ts`.
-
-**Problem:**
-
-- `nextPreload()` / `nextPlay()` are never used, `nextPreload()` in the constructor downloads one extra file.
-- Preloading with `fetch()` does not guarantee that `new Audio(url)` will reuse it (depends on cache headers), so the win sound can still be late.
-- `audio.play()` returns a promise which rejects when the browser blocks the sound, and nobody catches it.
-
-**Solution:** keep one preloaded `Audio` element instead of `fetch()` (the same idea as already used in `SoundsSet.ts` for the sound of the move):
-
-```ts
-class SoundsRandom {
-  list: string[];
-  next: HTMLAudioElement;
-
-  constructor(list: string[]) {
-    this.list = list;
-    this.next = this.prepare();
-  }
-
-  prepare() {
-    const audio = new Audio(this.list[Math.floor(Math.random() * this.list.length)]);
-    audio.preload = "auto";
-    return audio;
-  }
-
-  randomPlay() {
-    this.next.play().catch(() => {}); // blocked by the browser: not a reason to crash
-    this.next = this.prepare();
-  }
-}
-```
-
 ### 1.7 🟠 State of the game lives in the DOM (win = comparison of `class` attributes)
 
 **Where:** `src/libs/Rubiks.ts` `compareElements()`, `src/libs/Matrix.ts` (`m` is a matrix of DOM elements).
@@ -160,7 +125,7 @@ Small things, each is a one line deletion:
 | `src/rubiks-mount.entry.ts` | `console.log("window.instance", ...)` on every start | delete |
 | `build/preprocessed.js` (template in `libs/preprocessor.js`) | `log("const env = window.env")` on every start, `window.log` global | delete both from the template |
 | `src/libs/log.ts` | `try/catch` around creating an arrow function can never catch anything | `export default (...args: unknown[]) => console.log("rubiks.js log", ...args);` |
-| `SUGGESTED_CHANGES.md` | points 1.1 (keys `1` / `2` only with `?debug`), 1.2 (round is finished after the win, Esc does not close the win dialog), 1.3 (names of the players as text, not html), 1.4 (fallback image and preloading of the gif), 1.5 b (sound of the move), 1.6 (`pointerdown` + cell from coordinates) and 1.9 (tiles not centred) are implemented, numbers are skipped | nothing |
+| `SUGGESTED_CHANGES.md` | points 1.1 (keys `1` / `2` only with `?debug`), 1.2 (round is finished after the win, Esc does not close the win dialog), 1.3 (names of the players as text, not html), 1.4 (fallback image and preloading of the gif), 1.5 (sounds: sound of the move, win sound preloaded in `<audio>`), 1.6 (`pointerdown` + cell from coordinates) and 1.9 (tiles not centred) are implemented, numbers are skipped | nothing |
 | `src/libs/resizeEvent.ts` | the callback is executed twice (`requestAnimationFrame` × 2), `window resize` and `document scroll` listeners duplicate `ResizeObserver` | leave only `ResizeObserver` and one `requestAnimationFrame` |
 | `src/game.html` | `.parent { display: fixed; }` is not valid css (ignored by the browser), `<title>Document</title>` | `position: fixed; inset: 0;` and `<title>Rubik's Race</title>` |
 | `src/index.html` | `<script src="/js/github.js">`: file is not in this repository, 404 locally (exists only on stopsopa.github.io) | accept or use the absolute url `https://stopsopa.github.io/js/github.js` |
