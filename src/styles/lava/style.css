@@ -118,3 +118,14 @@
     inset 0 0 calc(var(--tile-size) * 0.07) calc(var(--tile-size) * 0.015) rgb(10 4 2 / 0.7),
     inset 0 1px 0 rgb(255 255 255 / 0.12);
 }
+
+/* reaction to a move (index.ts moved()): a flare of the molten inside, in the colour of the tile.
+   The <i> is invisible at rest, the animation changes only its opacity */
+.rubiks[data-style="lava"] .fx > i {
+  background-image: radial-gradient(
+    circle at 50% 50%,
+    color-mix(in srgb, var(--lava-hot) 85%, transparent) 0%,
+    color-mix(in srgb, var(--lava-glow) 55%, transparent) 50%,
+    transparent 85%
+  );
+}

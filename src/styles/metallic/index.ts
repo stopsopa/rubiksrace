@@ -1,5 +1,7 @@
 import type { TileStyle } from "../types.ts";
 
+import { overlay, play } from "../react.ts";
+
 // side of the bitmap with the brushing lines in px. It is stretched over tiles of any size (see background-size
 // in style.css), so it has to be big enough to stay sharp on a big tile
 const SIZE = 512;
@@ -95,6 +97,24 @@ const style: TileStyle = {
     face.style.setProperty("--metal-x", `${Math.floor(Math.random() * 100)}%`);
     face.style.setProperty("--metal-y", `${Math.floor(Math.random() * 100)}%`);
   },
+};
+
+// a move: a sharp glint runs across the metal, like a plate catching the light
+style.moved = (face, { dx, dy }) => {
+  // the streak travels the same way as the tile
+  const x = dx !== 0 ? Math.sign(dx) : Math.sign(dy);
+
+  play(
+    overlay(face),
+    [
+      { transform: `translateX(${-130 * x}%) skewX(-20deg)`, opacity: 0 },
+      { opacity: 1, offset: 0.3 },
+      { opacity: 1, offset: 0.7 },
+      { transform: `translateX(${130 * x}%) skewX(-20deg)`, opacity: 0 },
+    ],
+    320,
+    "ease-in-out",
+  );
 };
 
 export default style;

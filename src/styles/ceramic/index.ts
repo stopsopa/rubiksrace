@@ -1,5 +1,7 @@
 import type { TileStyle } from "../types.ts";
 
+import { play } from "../react.ts";
+
 import texture from "./texture.ts";
 
 const style: TileStyle = {
@@ -42,6 +44,20 @@ const style: TileStyle = {
       face.style.setProperty(`--dent-${i}-ry`, horizontal ? deep : long);
     }
   },
+};
+
+// a move: the tile is pressed a little and springs back, like a ceramic piece tapped with a finger
+style.moved = (face) => {
+  play(
+    face,
+    [
+      { transform: "scale(1)" },
+      { transform: "scale(0.955)", offset: 0.35 },
+      { transform: "scale(1.012)", offset: 0.75 },
+      { transform: "scale(1)" },
+    ],
+    230,
+  );
 };
 
 export default style;

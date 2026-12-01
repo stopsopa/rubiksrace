@@ -135,3 +135,18 @@
       rgb(60 80 110 / 0.24)
     );
 }
+
+/* reaction to a move (index.ts moved()): a narrow, sharp glint running across the plate.
+   The <i> is invisible at rest, the animation changes only its transform and opacity */
+.rubiks[data-style="metallic"] .fx > i {
+  left: 36%;
+  right: 36%;
+  background-image: linear-gradient(
+    90deg,
+    rgb(255 255 255 / 0),
+    rgb(255 255 255 / 0.5) 35%,
+    rgb(255 255 255 / 0.95) 50%,
+    rgb(255 255 255 / 0.5) 65%,
+    rgb(255 255 255 / 0)
+  );
+}

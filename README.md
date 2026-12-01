@@ -101,8 +101,9 @@ cached files of the previous deploy with the new ones.
 
 ## Menu
 
-Burger button opens the menu with three tabs:
+Burger button opens the menu with four tabs:
 
+- **Rules** - the goal of the game and how to move the tiles (the menu opens on it the first time)
 - **Player** - single player / two players, name of the player
 - **Settings** - style of the tiles (ceramic, glass, slime... each is a plugin in `src/styles/`, see [PLUGIN_LIKE_STYLES.md](PLUGIN_LIKE_STYLES.md); "Plain" is the fastest), animated background on / off, movement of the tiles: duration and easing (all 31 functions known from [easings.net](https://easings.net), each shown as a curve, [src/libs/easings.ts](src/libs/easings.ts)), animated background on / off (tilted bricks slowly drifting up and down behind the boards, [src/libs/Background.ts](src/libs/Background.ts)), size of the board (5 × 5 classic, 7 × 7, 9 × 9; the pattern is always 2 smaller), sound of the move, each player picks own one (or "No sound"). List of sounds: [src/libs/moveSounds.ts](src/libs/moveSounds.ts)
 - **Leaderboard** - optional sign in (see "Account of the leaderboard" below), wins of each player in two players games and the best times of single player games (separately for each size of the board)
@@ -112,6 +113,9 @@ In two players mode the menu can be turned to the other player with a finger: dr
 (on the tabs "Player" and "Leaderboard", not on "Settings"). The menu follows the finger
 and when released snaps to the side it leans more to. Tapping does not turn it.
 The menu shows the name and the sound of the player it is turned to, so each player sets own things.
+
+The keys `[` and `]` switch to the previous / next style of the tiles at any moment (a small message in the bottom left
+corner says which one it is). Nothing in the menu starts a new game except "Shuffle" and changing the size of the board.
 
 Everything is kept only in the browser (`localStorage`, keys starting with `rubiks_race_`), nothing is sent anywhere,
 so the leaderboard is separate for each device and browser. Logic of the leaderboard: [src/libs/leaderboard.ts](src/libs/leaderboard.ts)

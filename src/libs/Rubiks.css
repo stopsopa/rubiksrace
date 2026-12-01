@@ -218,6 +218,21 @@
   background-color: var(--tile-color);
 }
 
+/* helper for the reactions of the styles to a move (src/styles/react.ts overlay()): an element lying over the whole face,
+   clipped to its shape, with one child the style paints and animates. Invisible until an animation shows it */
+.rubiks .face > .fx {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.rubiks .face > .fx > i {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
 /* ---- bars between sections: they take no height, menu button (burger) sits in the top left corner of the game */
 
 .rubiks > div.topstat,
@@ -295,6 +310,91 @@
 .rubiks dialog::backdrop {
   background-color: rgb(0 0 0 / 0.55);
 }
+/* after a win there is only "Shuffle", on the right where the main button always is */
+.rubiks dialog[data-block="win"] .actions {
+  justify-content: flex-end;
+}
+/* x in the top right corner of the menu, with its own row above everything else */
+.rubiks dialog[data-block="opt"] {
+  padding-top: 44px;
+}
+.rubiks dialog button.x {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: transparent;
+  color: var(--gcp-css-gray-text, #5f6368);
+  font-family: inherit;
+  font-size: 24px;
+  line-height: 32px;
+  text-align: center;
+  cursor: pointer;
+}
+.rubiks dialog button.x:hover {
+  background-color: #f1f3f4;
+  color: var(--gcp-css-text, #3c4043);
+}
+.rubiks dialog button.x:focus-visible {
+  outline: 2px solid var(--gcp-css-primary, #1a73e8);
+  outline-offset: 1px;
+}
+/* tab "Rules": a bit of text, more comfortable to read than the small grey paragraphs of the forms */
+.rubiks dialog .rules p {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--gcp-css-text, #3c4043);
+  margin-bottom: 16px;
+}
+.rubiks dialog .rules h2 {
+  margin-bottom: 4px;
+}
+/* a key of the keyboard mentioned in a text */
+.rubiks dialog kbd {
+  display: inline-block;
+  min-width: 1.2em;
+  padding: 0 4px;
+  border: 1px solid #c4c7c5;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background-color: #f8f9fa;
+  color: var(--gcp-css-text, #3c4043);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* ---- toast: short message in the bottom left corner (Rubiks.ts toast()), now: the style picked with [ and ] */
+.rubiks > .toast {
+  position: absolute;
+  z-index: 2;
+  left: 12px;
+  bottom: 12px;
+  max-width: calc(100% - 24px);
+  padding: 8px 14px;
+  border-radius: 6px;
+  background-color: rgb(50 50 50 / 0.92);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.3;
+  white-space: pre;
+  pointer-events: none;
+  /* hidden: a bit lower and transparent */
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+.rubiks > .toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 /* ---- turning the dialog to one of the players (Rubiks.ts setSide()):
    player1 sits at the bottom of the screen, player2 at the top and sees everything upside down */
 
@@ -367,6 +467,9 @@
   .rubiks dialog {
     transition: none;
   }
+  .rubiks > .toast {
+    transition: none;
+  }
   .rubiks dialog[open] .rotate svg {
     animation: none;
   }
@@ -389,7 +492,7 @@
   display: none;
 }
 /* no turning of the menu on the tab "Settings" (see dragRotate in Rubiks.ts), so no hint about it there */
-.rubiks dialog:has([data-buttons] > :nth-child(2).active) .rotate {
+.rubiks dialog:has([data-tab="settings"].active) .rotate {
   display: none;
 }
 /* ---- account of the leaderboard: text, "Sign in" / "Sign out" */
@@ -510,7 +613,8 @@
 }
 .rubiks dialog .actions {
   display: flex;
-  justify-content: flex-end;
+  /* menu: "Shuffle" on the left, far from the main "Close" on the right */
+  justify-content: space-between;
   gap: 8px;
   margin-top: 16px;
 }

@@ -35,6 +35,7 @@ src/styles/
   types.ts         the contract (TileStyle). Read it, do not change it.
   loader.ts        loading of a style. Do not change it.
   list.test.ts     automatic check of the rules below
+  react.ts         helpers for reactions to a move: play(), overlay(). Use them in moved().
   <name>/
     style.css      REQUIRED. The look.
     index.ts       REQUIRED. "export default" of a TileStyle. Can be an empty object.
@@ -131,6 +132,26 @@ Reduce motion: in css wrap reactions in `@media (prefers-reduced-motion: no-pref
 when `window.matchMedia("(prefers-reduced-motion: reduce)").matches`.
 
 A second `moved()` can arrive while the reaction to the first still runs: cancel the previous animation, do not stack them.
+
+**Use the helpers from `src/styles/react.ts`, they do all of the above for you:**
+
+```ts
+import { overlay, play } from "../react.ts";
+
+// animate the face itself (transform / opacity only)
+style.moved = (face) => {
+  play(face, [{ transform: "scale(1)" }, { transform: "scale(0.94)" }, { transform: "scale(1)" }], 200);
+};
+
+// or something drawn above the face: overlay() gives an element covering the face (clipped to its shape),
+// invisible at rest. Give it a look in style.css (`.rubiks[data-style="x"] .fx > i { ... }`) and animate it
+style.moved = (face) => {
+  play(overlay(face), [{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }], 400);
+};
+```
+
+Every style except `plain` reacts to a move. Pick something which fits the material: glass and metal get a streak of light,
+stone a heavy overshoot, paper a flutter, slime a jiggle. Small and short: it is felt, not watched.
 
 ### Other
 

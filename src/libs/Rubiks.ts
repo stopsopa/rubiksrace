@@ -147,6 +147,7 @@ class Rubiks {
   tileStyle?: TileStyle;
   // what mount() of the current style asked to call when another style is picked
   unmountStyle?: () => void;
+  toastTimer?: ReturnType<typeof setTimeout>;
   // decoration: bricks slowly falling behind the boards
   background: Background;
   // which player the menu / win dialog is turned to: player1 sits at the bottom (dialog as usual),
@@ -185,6 +186,8 @@ class Rubiks {
              buttons of the tabs), order of elements inside *-wrapper matters, see comments in those files
     -->
     <form method="dialog">
+      <!-- closes the menu, hidden when the dialog presents the winner (then the only way out is a new game) -->
+      <button type="button" class="x" data-function="close" aria-label="Close">×</button>
       <div class="opt">
         <!--
           hint on the edge of the menu which is closer to the other player, its text is upside down on purpose:
@@ -197,11 +200,32 @@ class Rubiks {
         </div>
         <div data-vanilla-tabs>
           <div data-buttons>
-            <button type="button" class="active">Player</button>
-            <button type="button">Settings</button>
-            <button type="button">Leaderboard</button>
+            <!-- data-tab: to find a tab in code and css without counting them -->
+            <button type="button" class="active" data-tab="rules">Rules</button>
+            <button type="button" data-tab="player">Player</button>
+            <button type="button" data-tab="settings">Settings</button>
+            <button type="button" data-tab="leaderboard">Leaderboard</button>
           </div>
           <div data-tabs>
+            <div class="gcp-css rules">
+              <h2>The goal</h2>
+              <p>
+                Make the <b>middle of your board</b> look exactly like the <b>small pattern</b>: the same colours in the
+                same places. The outer ring of your board doesn't matter.
+              </p>
+              <h2>How to move</h2>
+              <p>
+                There is one empty place on the board. Tap a tile in the same row or column as the empty place and it
+                slides towards it, together with every tile standing between them. So one tap can move a whole row.
+              </p>
+              <h2>One player</h2>
+              <p>Play against the clock. The time starts with your first move, the best times are on the leaderboard.</p>
+              <h2>Two players</h2>
+              <p>
+                Sit on the opposite sides of the screen. Each player has an own board, the pattern in the middle is
+                shared. Who assembles it first wins.
+              </p>
+            </div>
             <div class="gcp-css">
               <h2>Mode</h2>
               <div class="radio-wrapper">
@@ -248,7 +272,10 @@ class Rubiks {
               <div class="input-wrapper">
                 <select id="rubiks-style" class="style" name="style"></select>
                 <label for="rubiks-style">Style of the tiles</label>
-                <div class="helper-text">"Plain" is the fastest one, for when the game doesn't move smoothly.</div>
+                <div class="helper-text">
+                  "Plain" is the fastest one, for when the game doesn't move smoothly. On a keyboard the keys
+                  <kbd>[</kbd> and <kbd>]</kbd> switch to the previous / next style at any moment.
+                </div>
               </div>
               <div class="checkbox-wrapper">
                 <input type="checkbox" id="rubiks-background" class="background-switch" />
@@ -286,12 +313,16 @@ class Rubiks {
         <div class="text"></div>
         <p class="stats"></p>
       </div>
+      <!-- "Close" is the main button of the menu, "Shuffle" starts a new game so it is not the one to hit by accident.
+           When the dialog presents the winner "Shuffle" is the only button and becomes the main one (showDialogBlock()) -->
       <div class="actions gcp-css">
-        <button type="button" class="secondary" data-function="close">Close</button>
-        <button type="button" data-function="shuffle">Shuffle</button>
+        <button type="button" class="secondary" data-function="shuffle">Shuffle</button>
+        <button type="button" data-function="close">Close</button>
       </div>
     </form>
-  </dialog>`,
+  </dialog>
+  <!-- short message in the bottom left corner (name of the style picked with the keys [ and ]) -->
+  <div class="toast" role="status" aria-live="polite"></div>`,
       getImage: async (imagebox) => {
         imagebox.innerHTML = "";
         const img = document.createElement("img");
@@ -347,6 +378,14 @@ class Rubiks {
     this.renderAccount();
 
     this.parent.classList.add("rubiks");
+
+    // the menu opens on the tab "Rules" until the player has seen it once, later on the tab "Player"
+    // (the html comes with "Rules" marked as active, vanilla-tabs reads the mark when it starts, a few lines below)
+    if (this.opt.stateGet("rules") === "seen") {
+      q(this.parent, 'dialog [data-tab="rules"]').classList.remove("active");
+
+      q(this.parent, 'dialog [data-tab="player"]').classList.add("active");
+    }
 
     // style of the tiles: list in the menu comes from src/styles/list.ts (names of the directories)
     {
@@ -478,11 +517,11 @@ class Rubiks {
     unmountEvents.push(
       dragRotate(dialog, {
         // only the menu (not the dialog presenting the winner) and only when there is somebody on the other side
-        // and not on the tab "Settings" (the second one): it is full of things to scroll and tap
+        // and not on the tab "Settings": it is full of things to scroll and tap
         enabled: () =>
           !this.finished &&
           !this.modeIsSingle() &&
-          !q(this.parent, "dialog [data-buttons] > :nth-child(2)").classList.contains("active"),
+          !q(this.parent, 'dialog [data-tab="settings"]').classList.contains("active"),
         getAngle: () => (this.side === "player2" ? 180 : 0),
         onSnap: (angle) => this.setSide(angle === 180 ? "player2" : "player1"),
         // fields, buttons and tabs work as usual, dragging can start anywhere else
@@ -553,6 +592,32 @@ class Rubiks {
     this.resizeEvent = internalEvent;
 
     this.unmountResize = unmountEvent;
+
+    // keybindings: [ and ] switch to the previous / next style of the tiles (the list from the menu), at any moment
+    {
+      const event = (e: KeyboardEvent) => {
+        // typing a name of the player is not a shortcut
+        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+          return;
+        }
+
+        if (e.ctrlKey || e.metaKey || e.altKey) {
+          return;
+        }
+
+        if (e.key === "[") {
+          this.cycleStyle(-1);
+        }
+
+        if (e.key === "]") {
+          this.cycleStyle(1);
+        }
+      };
+      document.addEventListener("keydown", event);
+      unmountEvents.push(() => {
+        document.removeEventListener("keydown", event);
+      });
+    }
 
     // keybindings - only with ?debug in the url (see "Debug mode" in README.md)
     //   1 - announce win of player 1
@@ -687,9 +752,7 @@ class Rubiks {
 
         if (target.matches(`select.style`)) {
           if (isStyleName(target.value)) {
-            this.opt.stateSet("style", target.value);
-
-            this.setStyle(target.value);
+            this.pickStyle(target.value);
           }
 
           return;
@@ -837,6 +900,47 @@ class Rubiks {
 
       box.appendChild(button);
     });
+  }
+
+  /**
+   * The player picked a style (in the menu or with the keys): remember it, show it, say which one it is
+   */
+  pickStyle(name: StyleName) {
+    this.opt.stateSet("style", name);
+
+    q<HTMLSelectElement>(this.parent, `select.style`).value = name;
+
+    this.toast(`${styleLabel(name)}  ·  ${styles.indexOf(name) + 1} / ${styles.length}`);
+
+    this.setStyle(name);
+  }
+
+  /**
+   * Next (1) or previous (-1) style from the list, after the last one comes the first
+   */
+  cycleStyle(step: 1 | -1) {
+    const index = (styles.indexOf(this.styleName) + step + styles.length) % styles.length;
+
+    const name = styles[index];
+
+    if (name) {
+      this.pickStyle(name);
+    }
+  }
+
+  /**
+   * Shows a short message in the bottom left corner for a moment
+   */
+  toast(text: string) {
+    const element = q(this.parent, ".toast");
+
+    element.textContent = text;
+
+    element.classList.add("show");
+
+    clearTimeout(this.toastTimer);
+
+    this.toastTimer = setTimeout(() => element.classList.remove("show"), 1800);
   }
 
   /**
@@ -1220,7 +1324,16 @@ class Rubiks {
       q(this.parent, `.${b}`).style.display = b === block ? "block" : "none";
     });
 
-    q(this.parent, 'dialog [data-function="close"]').style.display = block === "opt" ? "" : "none";
+    // for css: the two states of the dialog are laid out differently
+    q(this.parent, "dialog").dataset.block = block;
+
+    // both ways of closing (x in the corner, "Close") exist only in the menu
+    this.parent.querySelectorAll<HTMLElement>('dialog [data-function="close"]').forEach((button) => {
+      button.style.display = block === "opt" ? "" : "none";
+    });
+
+    // "Shuffle": in the menu a quiet button next to the main "Close", after a win the only (so the main) one
+    q(this.parent, 'dialog [data-function="shuffle"]').classList.toggle("secondary", block === "opt");
   }
 
   /**
@@ -1271,6 +1384,8 @@ class Rubiks {
     q<HTMLSelectElement>(this.parent, `select.style`).value = this.styleName;
 
     if (block === "opt") {
+      this.opt.stateSet("rules", "seen");
+
       this.renderAccount();
 
       this.renderLeaderboard();

@@ -12,6 +12,7 @@ src/styles/
   types.ts           the contract: what a style can export
   loader.ts          loads a style when the player picks it (nothing is loaded for styles nobody picked)
   list.test.ts       checks the rules from this file
+  react.ts           helpers for reactions to a move (moved()): play(), overlay()
 
   ceramic/           one style = one directory
     style.css          required: the look
@@ -91,7 +92,8 @@ const style: TileStyle = {
 export default style;
 ```
 
-All three are optional, details in `types.ts`. Import with the `.ts` extension, like everywhere in `src/`.
+All three are optional, details in `types.ts`. For `moved()` use the helpers from `react.ts` (`play()`, `overlay()`):
+they respect "reduce motion", never stack animations and leave the face as it was. Import with the `.ts` extension, like everywhere in `src/`.
 `ceramic/index.ts` is a full example (random look of each tile, a bitmap made once in `mount()`).
 
 ## Performance rules
