@@ -103,7 +103,7 @@ set -e
 export NODE_OPTIONS=""        
 /bin/bash dev.sh         
 `,
-      description: `launch tsc in watch mode (transpilation) and the server - will NOT launch browser nor IDE  [dev.sh]`,
+      description: `launch tsc in watch mode (transpilation of src/**/*.ts), esbuild in watch mode (bundling of pages/**) and the server - will NOT launch browser nor IDE  [dev.sh]`,
       confirm: false,
     },
     [`typecheck`]: {
@@ -128,7 +128,7 @@ set -e
 export NODE_OPTIONS=""
 pnpm run bundle "\${@}"
 `,
-      description: `esbuild: bundle pages/rubiksrace/leaderboard.entry.tsx (account of the leaderboard: firebase + react) to build/. For watch mode: pnpm run bundle:watch`,
+      description: `esbuild: bundle pages/rubiksrace/leaderboard.entry.tsx (account of the leaderboard: firebase + react) to build/. Watch mode is part of: xx start`,
     },
     [`test`]: {
       command: `

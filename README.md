@@ -34,7 +34,7 @@ Requirements: node (version in [.tool-versions](.tool-versions), at least 22.18)
 ```sh
 pnpm install
 
-/bin/bash dev.sh            # xx start        - tsc in watch mode + server: http://localhost:4292/src/game.html
+/bin/bash dev.sh            # xx start        - tsc + esbuild in watch mode + server: http://localhost:4292/src/game.html
 /bin/bash build.sh          # xx build        - one time build (the same is executed in github actions)
 pnpm run typecheck          # xx typecheck    - typechecking only, emits nothing
 pnpm run transpile          # xx transpile    - transpilation only, no typechecking
@@ -82,7 +82,7 @@ and are kept exactly as they are there, so they can be updated by copying again:
 | `pages/CustomStateGate.tsx`               | screen shown when signing in fails                                       |
 
 `pages/rubiksrace/leaderboard.entry.tsx` is the glue written for this game. It is bundled by esbuild together with
-react and firebase (`pnpm run bundle` / `xx bundle`, part of `build.sh` and `dev.sh`; `pnpm run bundle:watch` when working on it)
+react and firebase (`pnpm run bundle` / `xx bundle`, part of `build.sh`; `dev.sh` / `xx start` keeps it up to date in watch mode, the same way as the transpilation)
 to `build/leaderboard.entry.bundle.js`. The bundle is about 400kB, so the game loads it only when the player taps "Sign in"
 (or at the start, when the player was signed in the last time). The game itself stays unbundled and knows nothing about
 react or firebase: the two sides talk through events on `window`, described at the top of that file.
@@ -104,8 +104,8 @@ cached files of the previous deploy with the new ones.
 Burger button opens the menu with four tabs:
 
 - **Rules** - the goal of the game and how to move the tiles (the menu opens on it the first time)
-- **Player** - single player / two players, name of the player
-- **Settings** - style of the tiles (ceramic, glass, slime... each is a plugin in `src/styles/`, see [PLUGIN_LIKE_STYLES.md](PLUGIN_LIKE_STYLES.md); "Plain" is the fastest), animated background on / off, movement of the tiles: duration and easing (all 31 functions known from [easings.net](https://easings.net), each shown as a curve, [src/libs/easings.ts](src/libs/easings.ts)), animated background on / off (tilted bricks slowly drifting up and down behind the boards, [src/libs/Background.ts](src/libs/Background.ts)), size of the board (5 × 5 classic, 7 × 7, 9 × 9; the pattern is always 2 smaller), place of the pattern in single player mode (automatic: above the board or next to it, whichever gives the bigger board, so next to it on a wide screen; or always above / on the left / on the right), sound of the move, each player picks own one (or "No sound"). List of sounds: [src/libs/moveSounds.ts](src/libs/moveSounds.ts)
+- **Player** - two players / single player, name of the player. For a single player also the view: vertical (the pattern above the board) or horizontal (the pattern next to the board). Until one is picked the game takes the one which gives the bigger board, so horizontal on a wide screen
+- **Settings** - style of the tiles (ceramic, glass, slime... each is a plugin in `src/styles/`, see [PLUGIN_LIKE_STYLES.md](PLUGIN_LIKE_STYLES.md); "Plain" is the fastest), animated background on / off, movement of the tiles: duration and easing (all 31 functions known from [easings.net](https://easings.net), each shown as a curve, [src/libs/easings.ts](src/libs/easings.ts)), animated background on / off (tilted bricks slowly drifting up and down behind the boards, [src/libs/Background.ts](src/libs/Background.ts)), size of the board (5 × 5 classic, 7 × 7, 9 × 9; the pattern is always 2 smaller), sound of the move, each player picks own one (or "No sound"). List of sounds: [src/libs/moveSounds.ts](src/libs/moveSounds.ts)
 - **Leaderboard** - optional sign in (see "Account of the leaderboard" below), wins of each player in two players games and the best times of single player games (separately for each size of the board)
 
 In two players mode the menu can be turned to the other player with a finger: drag the strip at its top

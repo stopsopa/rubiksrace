@@ -50,8 +50,8 @@
      so they read as two separate things (with two players the pattern sits tight between the boards) */
   --section-gap: 24px;
 }
-/* single player, pattern next to the board (set by Rubiks.ts layout(): on a wide screen, or picked in the menu):
-   pattern on the left, board on the right. With "pattern-right" the other way round */
+/* single player, horizontal view (set by Rubiks.ts layout(): picked in the menu, or by itself on a wide screen):
+   pattern on the left, board on the right */
 .rubiks.single.side-by-side {
   flex-direction: row;
   align-items: center;
@@ -94,9 +94,6 @@
 }
 .rubiks.side-by-side > div.mid {
   margin: 0 var(--section-gap);
-}
-.rubiks.side-by-side.pattern-right > div.mid {
-  order: 1;
 }
 /* sections are as wide as their squares when they stand in a row */
 .rubiks.side-by-side > div.mid > div,
@@ -528,7 +525,7 @@
 .rubiks.single dialog .only-double {
   display: none;
 }
-/* and the other way round: place of the pattern can be picked only by a single player */
+/* and the other way round: the view (vertical / horizontal) can be picked only by a single player */
 .rubiks:not(.single) dialog .only-single {
   display: none;
 }

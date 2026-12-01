@@ -15,23 +15,24 @@
         width: 100svw;
         height: 100svh;
       }
-      /* "Fork me on GitHub" ribbon: about 3 times smaller than the original, in the top right corner.
-         Visible only while the menu of the game is open: at the start rubiks-mount.entry.ts puts it into the dialog
-         of the menu (everything outside of an open dialog is dimmed and can't be clicked, so it has to be inside).
+      /* "Fork me on GitHub" ribbon: about 3 times smaller than the original, always in the top right corner of the screen.
+         Visible only while the menu of the game is open. Everything outside of an open dialog is dimmed and can't be
+         clicked, so rubiks-mount.entry.ts puts the ribbon into the dialog of the menu, as a popover: a popover is drawn
+         above everything and is positioned against the screen, whatever happens to the dialog it lives in
+         (the dialog is turned and animated with "transform", without the popover the ribbon would jump into its corner).
          Until then it waits in the body, hidden */
       body > github-ribbon {
         display: none;
       }
-      /* not when the dialog presents the winner, and not when the menu is turned to the second player
-         (it is rotated then, the ribbon would land in a wrong place) */
-      dialog[data-block="win"] github-ribbon,
-      dialog[data-side="player2"] github-ribbon {
+      /* not when the dialog presents the winner */
+      dialog[data-block="win"] github-ribbon {
         display: none;
       }
       github-ribbon {
         position: fixed;
-        top: 0;
-        right: 0;
+        /* top right corner, also as a popover (which by default is centred) */
+        inset: 0 0 auto auto;
+        margin: 0;
         z-index: 5;
         /* the ribbon inside is positioned against this element (transform makes it the reference point),
            it has no size, so the ribbon hangs from its top right corner and shrinks towards it */
@@ -39,6 +40,11 @@
         height: 0;
         transform: scale(0.34);
         transform-origin: top right;
+        /* a popover comes with a frame, a background and cuts off what sticks out of it: none of it here */
+        border: 0;
+        padding: 0;
+        background: none;
+        overflow: visible;
       }
       @media print {
         github-ribbon {

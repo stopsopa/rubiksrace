@@ -4,16 +4,17 @@
 #
 #   - generates build/preprocessed.js (env vars exposed to the browser) and src/vendor/* (libraries copied from node_modules)
 #   - tsc in watch mode: each src/**/*.ts is transpiled to *.js next to it on every change (no bundling)
+#   - esbuild in watch mode: pages/** (account of the leaderboard, the only bundled part) is bundled to build/ on every change
 #   - static server (server.js) on the port NODE_API_PORT from .env
 #
 # Usage (from any directory):
 #
 #   /bin/bash dev.sh            (or: xx start)
 #
-# Ctrl+C stops everything. When tsc or the server dies on its own, the script says which one and exits,
+# Ctrl+C stops everything. When tsc, esbuild or the server dies on its own, the script says which one and exits,
 # instead of silently showing logs of something which doesn't work anymore.
 #
-# Logs of both processes go to var/log.log (recreated on every start).
+# Logs of all processes go to var/log.log (recreated on every start).
 #
 
 _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
@@ -60,7 +61,7 @@ source "${ENV}"
 
 source ".env.sh"
 
-# only processes started by this script (see PID1, PID2, PID3 below).
+# only processes started by this script (see PID1, PID2, PID3, PID4 below).
 # There was "kill everything what has _${FLAG} in the command line" here in the past: with the project living in
 # a directory like STOPSOPA__rubiksrace it matched every process having that path in its arguments (other terminals, editor...)
 function _kill {
@@ -72,6 +73,8 @@ function _kill {
   kill "${PID2}" 1> /dev/null 2> /dev/null || :
 
   kill "${PID3}" 1> /dev/null 2> /dev/null || :
+
+  kill "${PID4}" 1> /dev/null 2> /dev/null || :
 }
 
 trap _kill EXIT;
@@ -96,8 +99,8 @@ pnpm run preprocessor
 
 pnpm run vendor
 
-# the only bundled part: account of the leaderboard (pages/**). Built once here,
-# when working on pages/** run in another terminal: pnpm run bundle:watch
+# the only bundled part: account of the leaderboard (pages/**). Built once here, to have the bundle before the server starts,
+# then kept up to date by esbuild in watch mode (see PID4 below)
 pnpm run bundle
 
 LOGFILE="${_DIR}/var/log.log"
@@ -140,19 +143,43 @@ done
 node server.js --flag "3_${FLAG}" 1> >(/bin/bash bash/dlogger.sh " " "server " >> "${LOGFILE}") 2> >(/bin/bash bash/dlogger.sh e "server " >> "${LOGFILE}") &
 PID2="${!}"
 
-/bin/bash bash/proc/pid-is-running.sh "${PID1}" "tsc process"
+# pages/** -> build/leaderboard.entry.bundle.js on every change (the same command as "pnpm run bundle", in watch mode).
+# esbuild in watch mode stops by itself when its stdin is closed, and that is how it is stopped here: its stdin is
+# a pipe which only this script holds open (descriptor 9), so esbuild ends together with this script, however it ends.
+# Killing PID4 would not be enough: it is pnpm, the real esbuild is its grandchild.
+# "9>&-": nobody else should hold the pipe open for writing, otherwise esbuild would never see it closed
+# (for the same reason esbuild opens the pipe on its own, only for reading, instead of inheriting descriptor 9)
+ESBUILDSTDIN="${_DIR}/var/esbuild.stdin"
 
-/bin/bash bash/proc/pid-is-running.sh "${PID2}" "server process"
+rm -rf "${ESBUILDSTDIN}"
 
-tail -n 10000 -f "${LOGFILE}" &
+mkfifo "${ESBUILDSTDIN}"
+
+exec 9<> "${ESBUILDSTDIN}"
+
+pnpm run bundle:watch 0< "${ESBUILDSTDIN}" 9>&- 1> >(/bin/bash bash/dlogger.sh " " "esbuild" 9>&- >> "${LOGFILE}") 2> >(/bin/bash bash/dlogger.sh " " "esbuild" 9>&- >> "${LOGFILE}") &
+PID4="${!}"
+
+/bin/bash bash/proc/pid-is-running.sh "${PID1}" "tsc process" 9>&-
+
+/bin/bash bash/proc/pid-is-running.sh "${PID2}" "server process" 9>&-
+
+/bin/bash bash/proc/pid-is-running.sh "${PID4}" "esbuild process" 9>&-
+
+tail -n 10000 -f "${LOGFILE}" 9>&- &
 PID3="${!}"
 
 # watchdog: tail above would happily show the log forever also when the thing which writes to it is dead
 while true
 do
-  sleep 2
+  sleep 2 9>&-
 
   DEAD=""
+
+  if ! kill -0 "${PID4}" 2> /dev/null; then
+
+    DEAD="esbuild (bundling of pages/**, PID4=>${PID4}<)"
+  fi
 
   if ! kill -0 "${PID1}" 2> /dev/null; then
 
@@ -172,7 +199,7 @@ ${RED}
 ${0} error: ${DEAD} is not running anymore.
 
 It was killed from outside or crashed (in the second case the reason is in the log above).
-Nothing is served / transpiled now, stopping everything. Start again with:
+Something is not served / transpiled / bundled now, stopping everything. Start again with:
 
     /bin/bash dev.sh
 ${RESET}
