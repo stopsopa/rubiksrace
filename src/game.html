@@ -15,7 +15,19 @@
         width: 100svw;
         height: 100svh;
       }
-      /* "Fork me on GitHub" ribbon: about 3 times smaller than the original, in the top right corner */
+      /* "Fork me on GitHub" ribbon: about 3 times smaller than the original, in the top right corner.
+         Visible only while the menu of the game is open: at the start rubiks-mount.entry.ts puts it into the dialog
+         of the menu (everything outside of an open dialog is dimmed and can't be clicked, so it has to be inside).
+         Until then it waits in the body, hidden */
+      body > github-ribbon {
+        display: none;
+      }
+      /* not when the dialog presents the winner, and not when the menu is turned to the second player
+         (it is rotated then, the ribbon would land in a wrong place) */
+      dialog[data-block="win"] github-ribbon,
+      dialog[data-side="player2"] github-ribbon {
+        display: none;
+      }
       github-ribbon {
         position: fixed;
         top: 0;
@@ -33,7 +45,7 @@
           display: none;
         }
       }
-      /* narrow screen: the corner belongs to the board of the second player */
+      /* narrow screen: the menu takes the whole width, the corner belongs to its close button */
       @media (max-width: 560px) {
         github-ribbon {
           display: none;

@@ -65,6 +65,24 @@ window.instance = rubiks(document.querySelector<HTMLElement>(".rubiks"), {
   stateGet: (key) => localStorage.getItem(`rubiks_race_${key}`),
 });
 
+// "Fork me on GitHub" ribbon of this page (src/game.html): shown only while the menu of the game is open.
+// Everything outside of an open dialog can't be clicked, so the ribbon has to live inside of the dialog of the menu.
+// It is put there once, at the start. A closed dialog shows nothing, so the ribbon appears and disappears with the menu
+// by itself (css in game.html hides it also when the dialog presents the winner or is turned to the second player).
+{
+  const ribbon = document.querySelector<HTMLElement>("body > github-ribbon");
+
+  const dialog = document.querySelector<HTMLDialogElement>(".rubiks dialog");
+
+  if (ribbon && dialog) {
+    // a copy, not the element itself: the component of the ribbon can't be moved (it sets itself up
+    // every time it is put into a document, and fails the second time)
+    dialog.appendChild(ribbon.cloneNode(true));
+
+    ribbon.remove();
+  }
+}
+
 // from: https://stackoverflow.com/a/52201924
 "gesturestart gesturechange gestureend".split(" ").forEach((n) => {
   document.addEventListener(n, function (e) {
