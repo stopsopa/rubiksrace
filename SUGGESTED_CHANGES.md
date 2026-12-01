@@ -48,121 +48,20 @@ Sizes of the squares are calculated in `Rubiks.ts` `layout()`, it needs a third 
 `board = Math.min(height, Math.floor(((width - gap) * 5) / 7))` and `pattern = Math.min(Math.floor((board * 3) / 5), width - gap - board)`,
 and `.mid` needs `margin: 0 var(--section-gap)` instead of the vertical one. Worth checking where the menu button lands then.
 
-### 1.11 🟢 `changeRows()` can't work
+### 1.12 🟢 Implemented points
 
-**Where:** `src/libs/Rubiks.ts` `changeRows()`, `src/libs/prepareRandomizedColorsSet.ts`.
-
-**Problem:** `changeRows(7)` is accepted, but `prepareRandomizedColorsSet()` always produces 6 colours × 4 tiles + blank = 25 values, exactly a 5×5 board.
-For 7×7 there are 49 cells, the 24 missing ones become "blank" and the game is broken. Method is not called from anywhere.
-
-**Solution:** delete `changeRows()`. Or, to support other sizes, compute the number of tiles:
-
-```ts
-// board rows×rows has rows*rows - 1 tiles, pattern (rows-2)×(rows-2) has all cells filled
-const cells = central ? rows * rows : rows * rows - 1;
-const ofEachColor = Math.ceil(cells / list.length);
-// push ofEachColor of every colour, shuffle, then tmp.length = cells; for the board push BLANK and shuffle again
-```
-
-and make sure the pattern never needs more tiles of one colour than the board has.
-
-### 1.12 🟢 Leftovers
-
-Small things, each is a one line deletion:
-
-| Where | What | Do |
-| --- | --- | --- |
-| `src/libs/Confetti.ts` | `window.confetti = confetti` global, nothing reads it | delete the line and `confetti?` from `src/globals.d.ts` |
-| `src/rubiks-mount.entry.ts` | `console.log("window.instance", ...)` on every start | delete |
-| `build/preprocessed.js` (template in `libs/preprocessor.js`) | `log("const env = window.env")` on every start, `window.log` global | delete both from the template |
-| `src/libs/log.ts` | `try/catch` around creating an arrow function can never catch anything | `export default (...args: unknown[]) => console.log("rubiks.js log", ...args);` |
-| `SUGGESTED_CHANGES.md` | points 1.1 (keys `1` / `2` only with `?debug`), 1.2 (round is finished after the win, Esc does not close the win dialog), 1.3 (names of the players as text, not html), 1.4 (fallback image and preloading of the gif), 1.5 (sounds: sound of the move, win sound preloaded in `<audio>`), 1.6 (`pointerdown` + cell from coordinates), 1.7 (colours in the model, DOM only draws, rules of a click in tested `click.ts`), 1.8 (`rating=g` for giphy) and 1.9 (tiles not centred) are implemented, numbers are skipped | nothing |
-| `src/libs/resizeEvent.ts` | the callback is executed twice (`requestAnimationFrame` × 2), `window resize` and `document scroll` listeners duplicate `ResizeObserver` | leave only `ResizeObserver` and one `requestAnimationFrame` |
-| `src/game.html` | `.parent { display: fixed; }` is not valid css (ignored by the browser), `<title>Document</title>` | `position: fixed; inset: 0;` and `<title>Rubik's Race</title>` |
-| `src/index.html` | `<script src="/js/github.js">`: file is not in this repository, 404 locally (exists only on stopsopa.github.io) | accept or use the absolute url `https://stopsopa.github.io/js/github.js` |
+Numbers 1.1 - 1.9, 1.11 and all the "leftovers" which were listed here are implemented, only 1.10 is left in this section.
 
 ---
 
 ## 2. GitHub Actions
 
-### 2.1 🔴 Script injection through `toJson(github.event)`
-
-**Where:** `.github/workflows/pipeline.yml`, steps `Debug github.event` and `Debug github`.
-
-**Problem:**
-
-```yaml
-run: echo '${{ toJson(github.event) }}'
-```
-
-GitHub pastes the json into the shell script *before* bash sees it. The json contains texts controlled by other people:
-title and body of a pull request, commit messages, branch names. One apostrophe in a commit message breaks the step (pipeline fails),
-and `'; curl ... | sh; '` in a title of a pull request executes in your workflow. The workflow runs on `pull_request` and has `pages: write` and `id-token: write`.
-`toJson(github)` additionally prints `github.token` into the script.
-
-**Solution:** delete both steps. If you want to keep the debug, pass the data through env, never through the script text:
-
-```yaml
-- name: Debug github.event
-  env:
-    EVENT: ${{ toJson(github.event) }}
-  run: echo "${EVENT}"
-```
-
-### 2.2 🔴 Pull requests are deployed to production
-
-**Where:** `.github/workflows/pipeline.yml`, job `github-pages`.
-
-**Problem:** workflow is triggered by `pull_request` and the deploy job has no condition, so opening a pull request tries to publish that branch
-as the live game (unless the protection rules of the `github-pages` environment stop it, in which case every PR ends red).
-
-**Solution:**
-
-```yaml
-      - name: Upload artifact
-        if: github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: .
-
-  github-pages:
-    if: github.ref == 'refs/heads/main'
-```
-
-and move the `permissions:` block (`pages: write`, `id-token: write`) from the top of the file to the `github-pages` job, the `test` job needs only `contents: read`.
-
-### 2.3 🟠 Whole repository is published as the website
-
-**Where:** `.github/workflows/pipeline.yml` (`path: .`), `.github/clean_before_artifact.sh`.
-
-**Problem:** the artifact is the working directory minus a few things removed by `clean_before_artifact.sh`. Published today: `*.ts` sources, tests,
-`server.js`, `libs/`, `bash/`, all `*.sh`, `pnpm-lock.yaml`, `xx.ts`, `tsconfig*.json`. Every new file in the root becomes public unless somebody remembers to add `rm` to the script
-(blacklist instead of whitelist).
-
-**Solution:** build a directory with only what the browser needs and publish that. Replace `clean_before_artifact.sh` content with:
-
-```sh
-set -e
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
-
-rm -rf _site
-mkdir -p _site
-
-cp -R build css favicon.ico _site/
-# html, css, images, transpiled js (also src/vendor), without sources and tests
-rsync -a --prune-empty-dirs \
-  --include='*/' --include='*.html' --include='*.js' --include='*.css' --include='*.jpg' \
-  --exclude='*' src/ _site/src/
-```
-
-and in the workflow `path: _site` (+ `/_site/` in `.gitignore`). Urls stay the same (`/rubiksrace/src/game.html`).
-
-### 2.4 🟢 Dead steps and comments
+### 2.4 🟢 Version of the runner and of node
 
 **Where:** `.github/workflows/pipeline.yml`.
 
-- step `secrets` starts with `exit 0`, everything after it never runs, and what is there would print all secrets base64 encoded into public logs if somebody removed that line. Delete the step.
-- commented out `printenv`, `test cli`, `UNIT TESTS`, `INT TESTS` blocks come from another project. Delete.
+(2.1 script injection, 2.2 deploy of pull requests and the dead steps are fixed. 2.3 whole repository published: decided to keep `clean_before_artifact.sh` as it is.)
+
 - `runs-on: ubuntu-22.04` → `ubuntu-latest` (22.04 image will be retired at some point and the pipeline will just stop).
 - node version is written in the workflow (`24`) and separately in `package.json` `engines`. Add file `.nvmrc` with `24` and use `node-version-file: .nvmrc` in `actions/setup-node`, your asdf/nvm can read the same file.
 
@@ -180,8 +79,8 @@ With webpack there was the same problem with one file (`rubiks.bundle.js`), now 
 
 **Solution (cheap):** publish every build under its own directory, so the urls of all modules change together:
 
-1. in `clean_before_artifact.sh` from 2.3 copy `src/` to `_site/src/${GITHUB_SHA::8}/` instead of `_site/src/`
-2. leave `_site/src/game.html` as the only stable file and replace in it (with `sed`, in the same script) `./rubiks-mount.entry.js` → `./${GITHUB_SHA::8}/rubiks-mount.entry.js` and `./libs/Rubiks.css` → `./${GITHUB_SHA::8}/libs/Rubiks.css`
+1. at the end of `.github/clean_before_artifact.sh` copy `src/libs`, `src/vendor`, `src/img` and `src/*.js` to `src/${GITHUB_SHA::8}/`
+2. leave `src/game.html` as the only stable file and replace in it (with `sed`, in the same script) `./rubiks-mount.entry.js` → `./${GITHUB_SHA::8}/rubiks-mount.entry.js` and `./libs/Rubiks.css` → `./${GITHUB_SHA::8}/libs/Rubiks.css`
 
 Relative imports between modules need no change. If you don't deploy often, it is fine to consciously skip this point.
 

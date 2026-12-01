@@ -14,7 +14,11 @@ export type Result = {
   moves: number;
   // when: ISO 8601
   date: string;
+  // size of the board: 5 = 5 x 5. Missing in results stored before sizes were introduced: 5
+  size?: number;
 };
+
+export const DEFAULT_SIZE = 5;
 
 // older results are forgotten
 export const MAX_RESULTS = 500;
@@ -33,7 +37,8 @@ function isResult(r: unknown): r is Result {
     Number.isFinite(x.seconds) &&
     typeof x.moves === "number" &&
     Number.isFinite(x.moves) &&
-    typeof x.date === "string"
+    typeof x.date === "string" &&
+    (x.size === undefined || (typeof x.size === "number" && Number.isFinite(x.size)))
   );
 }
 
@@ -103,11 +108,12 @@ export function wins(results: Result[]): Wins[] {
 }
 
 /**
- * Single player games: the fastest ones first (the same time: less moves first)
+ * Single player games on the board of given size: the fastest ones first (the same time: less moves first).
+ * Times from boards of different sizes are not comparable, that's why only one size at a time.
  */
-export function bestSingle(results: Result[], limit: number = 10): Result[] {
+export function bestSingle(results: Result[], limit: number = 10, size: number = DEFAULT_SIZE): Result[] {
   return results
-    .filter((r) => r.mode === "single")
+    .filter((r) => r.mode === "single" && (r.size ?? DEFAULT_SIZE) === size)
     .sort((a, b) => a.seconds - b.seconds || a.moves - b.moves)
     .slice(0, limit);
 }

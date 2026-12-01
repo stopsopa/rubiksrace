@@ -94,6 +94,21 @@ describe("leaderboard", () => {
 
     assert.equal(bestSingle(list, 2).length, 2);
   });
+  it("bestSingle - only the given size of the board, missing size means 5", () => {
+    const list = [r("single", "", 30), { ...r("single", "", 99), size: 7 }, { ...r("single", "", 20), size: 5 }];
+
+    assert.deepEqual(
+      bestSingle(list).map((x) => x.seconds),
+      [20, 30],
+    );
+
+    assert.deepEqual(
+      bestSingle(list, 10, 7).map((x) => x.seconds),
+      [99],
+    );
+
+    assert.deepEqual(parse(serialize(list)), list);
+  });
   it("formatTime", () => {
     assert.equal(formatTime(0), "0:00.0");
     assert.equal(formatTime(7.04), "0:07.0");

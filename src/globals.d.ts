@@ -14,6 +14,4 @@ interface Window {
   };
   // src/rubiks-mount.entry.ts
   instance?: import("./libs/Rubiks.ts").default;
-  // src/libs/Confetti.ts
-  confetti?: typeof import("canvas-confetti");
 }

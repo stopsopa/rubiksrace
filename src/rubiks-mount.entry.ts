@@ -51,8 +51,6 @@ window.instance = rubiks(document.querySelector<HTMLElement>(".rubiks"), {
   stateGet: (key) => localStorage.getItem(`rubiks_race_${key}`),
 });
 
-console.log("window.instance", window.instance);
-
 // from: https://stackoverflow.com/a/52201924
 "gesturestart gesturechange gestureend".split(" ").forEach((n) => {
   document.addEventListener(n, function (e) {

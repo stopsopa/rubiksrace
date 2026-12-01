@@ -2,8 +2,6 @@
 // file ../vendor/canvas-confetti.js is copied from node_modules by "pnpm run vendor"
 import confetti from "../vendor/canvas-confetti.js";
 
-window.confetti = confetti;
-
 const cls = `rubiks-race-canvas-180`;
 
 function effect() {

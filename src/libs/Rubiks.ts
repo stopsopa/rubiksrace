@@ -49,6 +49,11 @@ const MOVE_PITCH = {
   player2: 1.5,
 };
 
+// sizes of the board available in the menu: 5 = 5 x 5 with pattern 3 x 3 (the classic game)
+const SIZES = [5, 7, 9];
+
+const DEFAULT_SIZE = 5;
+
 type Player = keyof typeof MOVE_PITCH;
 
 const players: Player[] = ["player1", "player2"];
@@ -142,6 +147,12 @@ class Rubiks {
               </div>
             </div>
             <div class="gcp-css">
+              <h2>Board</h2>
+              <div class="input-wrapper">
+                <select id="rubiks-size" class="size" name="size"></select>
+                <label for="rubiks-size">Size of the board</label>
+                <div class="helper-text">Changing it starts a new game.</div>
+              </div>
               <h2>Sound of the move</h2>
               <p>Each player picks own sound, or "No sound" to turn it off. Picking a sound plays it.</p>
               <div class="input-wrapper">
@@ -196,7 +207,28 @@ class Rubiks {
       this.parent.classList.remove("single");
     }
 
-    this.rows = 5;
+    // size of the board
+    this.rows = DEFAULT_SIZE;
+
+    {
+      const stored = parseInt(this.opt.stateGet("size") ?? "", 10);
+
+      if (SIZES.includes(stored)) {
+        this.rows = stored;
+      }
+
+      const select = q<HTMLSelectElement>(this.parent, `select.size`);
+
+      SIZES.forEach((size) => {
+        const option = document.createElement("option");
+
+        option.value = String(size);
+
+        option.textContent = `${size} × ${size}${size === DEFAULT_SIZE ? " (classic)" : ""}`;
+
+        select.appendChild(option);
+      });
+    }
 
     this.confetti = new Confetti();
 
@@ -409,6 +441,19 @@ class Rubiks {
       const event = (e: Event) => {
         const target = e.target as HTMLSelectElement;
 
+        if (target.matches(`select.size`)) {
+          this.changeRows(target.value);
+
+          this.opt.stateSet("size", String(this.rows));
+
+          // new boards and new pattern
+          this.init();
+
+          this.renderLeaderboard();
+
+          return;
+        }
+
         if (target.matches(`select.sound`)) {
           const player = target.getAttribute("name");
 
@@ -465,6 +510,7 @@ class Rubiks {
       seconds: Math.round((Date.now() - this.roundStart) / 100) / 10,
       moves: this.moves[player],
       date: new Date().toISOString(),
+      size: this.rows,
     };
 
     const results = leaderboard.add(leaderboard.parse(this.opt.stateGet("leaderboard")), result);
@@ -539,17 +585,17 @@ class Rubiks {
     );
 
     section(
-      "Single player: best times",
+      `Single player: best times (board ${this.rows} × ${this.rows})`,
       ["#", "Time", "Moves", "Date"],
       leaderboard
-        .bestSingle(results)
+        .bestSingle(results, 10, this.rows)
         .map((r, i) => [
           String(i + 1),
           leaderboard.formatTime(r.seconds),
           String(r.moves),
           new Date(r.date).toLocaleDateString(),
         ]),
-      "No games yet. Solve the pattern in single player mode to get here.",
+      "No games on this size of the board yet. Solve the pattern in single player mode to get here.",
     );
 
     q<HTMLButtonElement>(this.parent, 'dialog [data-function="leaderboard-clear"]').disabled = results.length === 0;
@@ -575,17 +621,20 @@ class Rubiks {
 
     let pattern: number;
 
+    // pattern of this size (relative to the board) has tiles exactly as big as tiles of the board, no reason to go above
+    const sameTiles = (this.rows - 2) / this.rows;
+
     if (this.modeIsSingle()) {
       // pattern takes 2/7 of the height, board 5/7 ...
       board = Math.min(width, Math.floor(((height - gap) * 5) / 7));
 
       // ... but when the board is limited by the width (portrait phone), pattern can use what is left,
       // up to the point where its tiles are as big as tiles of the board
-      pattern = Math.min(Math.floor((board * 3) / 5), height - gap - board);
+      pattern = Math.min(Math.floor(board * sameTiles), height - gap - board);
     } else {
       board = Math.min(width, Math.floor(((height - 2 * gap) * 5) / 12));
 
-      pattern = Math.min(Math.floor((board * 3) / 5), height - 2 * gap - 2 * board);
+      pattern = Math.min(Math.floor(board * sameTiles), height - 2 * gap - 2 * board);
     }
 
     // menu button lives in the top left corner (8px + 44px + 8px), in two players mode the board can reach there
@@ -686,6 +735,8 @@ class Rubiks {
       q<HTMLSelectElement>(this.parent, `select.sound[name="${player}"]`).value = this.sound[player];
     });
 
+    q<HTMLSelectElement>(this.parent, `select.size`).value = String(this.rows);
+
     if (block === "opt") {
       this.renderLeaderboard();
     }
@@ -734,6 +785,9 @@ class Rubiks {
     this.resizeEvent?.();
   }
 
+  /**
+   * Changes the size of the board (pattern is always 2 rows smaller). Takes effect with the next init()
+   */
   changeRows(rows: number | string) {
     if (!/^\d+$/.test(String(rows))) {
       throw th(`rows don't match \\d+ regex`);
@@ -741,16 +795,8 @@ class Rubiks {
 
     const parsed = parseInt(String(rows), 10);
 
-    if (parsed < 5) {
-      throw th(`rows shouldn't be smaller than 5`);
-    }
-
-    if (parsed > 10) {
-      throw th(`rows shouldn't be bigger than 10`);
-    }
-
-    if ((parsed + 1) % 2) {
-      throw th(`rows should be odd, but it is >${parsed}<`);
+    if (!SIZES.includes(parsed)) {
+      throw th(`rows should be one of >${SIZES.join(", ")}<, but it is >${parsed}<`);
     }
 
     this.rows = parsed;

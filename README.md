@@ -44,8 +44,8 @@ pnpm run transpile          # xx transpile  - transpilation only, no typecheckin
 Burger button opens the menu with three tabs:
 
 - **Players** - single player / two players, names of the players
-- **Settings** - sound of the move, each player picks own one (or "No sound"). List of sounds: [src/libs/moveSounds.ts](src/libs/moveSounds.ts)
-- **Leaderboard** - wins of each player in two players games and the best times of single player games
+- **Settings** - size of the board (5 × 5 classic, 7 × 7, 9 × 9; the pattern is always 2 smaller), sound of the move, each player picks own one (or "No sound"). List of sounds: [src/libs/moveSounds.ts](src/libs/moveSounds.ts)
+- **Leaderboard** - wins of each player in two players games and the best times of single player games (separately for each size of the board)
 
 Everything is kept only in the browser (`localStorage`, keys starting with `rubiks_race_`), nothing is sent anywhere,
 so the leaderboard is separate for each device and browser. Logic of the leaderboard: [src/libs/leaderboard.ts](src/libs/leaderboard.ts)

@@ -85,15 +85,7 @@ targets.forEach((target) => {
 
   fs.writeFileSync(
     target,
-    `window.log = (function () {
-      try {
-        return console.log;
-      } catch (e) {
-        return function () {};
-      }
-    })();
-    
-    window.env = (function (e) {
+    `window.env = (function (e) {
       return function (key, def) {
         if (typeof key === "undefined") {
           return Object.assign({}, e);
@@ -120,8 +112,7 @@ targets.forEach((target) => {
         return val;
       };
     })(${serialiseInPrettierCompatibleWay(preprocessed)});
-    
-    log("const env = window.env");
+
     `
   );
 
