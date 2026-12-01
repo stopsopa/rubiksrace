@@ -27,17 +27,49 @@ I thought I can build it in reasonable amount of time and it worked as planned.
 
 # dev notes
 
-Requirements: node >= 22.18, [pnpm](https://pnpm.io/), optionally [xx](https://github.com/stopsopa/xx)
+Requirements: node (version in [.tool-versions](.tool-versions), at least 22.18), [pnpm](https://pnpm.io/), optionally [xx](https://github.com/stopsopa/xx)
 
 ```sh
 pnpm install
 
-/bin/bash dev.sh            # xx start      - tsc in watch mode + server: http://localhost:4292/src/game.html
-/bin/bash build.sh          # xx build      - one time build (the same is executed in github actions)
-pnpm run typecheck          # xx typecheck  - typechecking only, emits nothing
-pnpm run transpile          # xx transpile  - transpilation only, no typechecking
+/bin/bash dev.sh            # xx start        - tsc in watch mode + server: http://localhost:4292/src/game.html
+/bin/bash build.sh          # xx build        - one time build (the same is executed in github actions)
+pnpm run typecheck          # xx typecheck    - typechecking only, emits nothing
+pnpm run transpile          # xx transpile    - transpilation only, no typechecking
 /bin/bash test.sh           # unit tests (node:test, straight from *.test.ts files)
+/bin/bash testall.sh        # xx testall      - build + typecheck + unit tests, everything which has to pass before a push
+                            # xx style:check  - formatting ([prettier](https://prettier.io/)), xx style:fix formats everything
 ```
+
+`dev.sh` refuses to start when the port is already taken (and says by what), and when the server or tsc dies
+it says so and exits, instead of showing the log of something which is not running anymore.
+
+The server ([server.js](server.js)) is a plain static server without dependencies, it serves the directory of the project
+the same way GitHub Pages do.
+
+## Env vars in the browser
+
+Done with [envprocessor](https://github.com/stopsopa/envprocessor): variables from `.env` matching the mask
+`EXPOSE_EXTRA_ENV_VARIABLES` are written to `build/preprocessed.js` (`pnpm run preprocessor`, part of `build.sh` and `dev.sh`),
+html loads that file before the game, and the code reads them like this:
+
+```ts
+import { getTrimmedThrow } from "./vendor/envprocessor.js";
+
+const GIPHY_API_KEY = getTrimmedThrow("GIPHY_API_KEY");
+```
+
+(`src/vendor/envprocessor.js` is a copy of the browser part of the library, made by `pnpm run vendor`:
+without a bundler the browser can't resolve `import ... from "envprocessor"`.)
+
+## Deploy
+
+GitHub Actions ([.github/workflows/pipeline.yml](.github/workflows/pipeline.yml)): formatting, typecheck, unit tests and build
+for every push to `main` and every pull request, deploy to GitHub Pages only from `main`.
+
+Before the deploy [.github/version_assets.sh](.github/version_assets.sh) copies all files of the game to a directory
+named after the commit (`src/<commit>/...`) and points the html files there. Thanks to that a browser never mixes
+cached files of the previous deploy with the new ones.
 
 ## Menu
 

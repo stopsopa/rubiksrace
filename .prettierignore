@@ -18,3 +18,6 @@ vite.config.*
 /css/gcp-css.css
 /css/vanilla-tabs.css
 /src/vendor/
+
+# file of the "ai linkrepo" tool, kept in the format the tool writes
+/__linked.json
