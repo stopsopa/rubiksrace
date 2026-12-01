@@ -47,9 +47,14 @@ class SoundsSet<N extends string = string> {
     return audio;
   }
 
-  play(name: N) {
+  /**
+   * @param volume - 0 (silence) to 1 (full volume of the file)
+   */
+  play(name: N, volume: number = 1) {
     // copy of the element: the same sound can overlap itself (two players tapping at the same time)
     const audio = this.preload(name).cloneNode() as HTMLAudioElement;
+
+    audio.volume = volume;
 
     // browser can refuse to play (no interaction with the page yet, muted tab...): not a reason to crash
     audio.play().catch(() => {});

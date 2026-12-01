@@ -35,7 +35,7 @@ class Matrix {
   boxSpan?: number;
   boxMargin?: number;
   boxWidth?: number;
-  event?: (e: Event) => void;
+  event?: (e: PointerEvent) => void;
 
   constructor(name: string, element: HTMLElement, rows: number, central: boolean = false, onMove?: () => void) {
     this.th = thFactory(`Matrix.ts ${name}`);
@@ -134,23 +134,33 @@ class Matrix {
     this.iterate((element, row, col) => {
       if (element) {
         element.style.top = `${row * boxSpan}px`;
-        element.dataset.row = String(row);
 
         element.style.left = `${col * boxSpan}px`;
-        element.dataset.col = String(col);
       }
       return true;
     });
   }
 
   mountEvents() {
-    const event = (e: Event) => {
+    const event = (e: PointerEvent) => {
       e.preventDefault();
-      const target = e.target as HTMLElement;
 
-      // NaN when something else than a tile was clicked (gap between tiles)
-      const clickedrow = parseInt(target.dataset.row ?? "", 10);
-      const clickedcol = parseInt(target.dataset.col ?? "", 10);
+      const boxSpan = this.boxSpan;
+
+      if (!boxSpan) {
+        return;
+      }
+
+      // cell is found from the coordinates, not from e.target:
+      // it works also for a tap in the gap between tiles (every point of the board belongs to some cell)
+      const rect = this.parent.getBoundingClientRect();
+
+      const clickedcol = Math.floor((e.clientX - rect.left) / boxSpan);
+      const clickedrow = Math.floor((e.clientY - rect.top) / boxSpan);
+
+      if (clickedrow < 0 || clickedrow >= this.rows || clickedcol < 0 || clickedcol >= this.rows) {
+        return;
+      }
 
       const blank = findBLANK(this.m);
 
@@ -160,10 +170,12 @@ class Matrix {
 
       const { row: blankrow, col: blankcol } = blank;
 
-      // false when the click was not in the row or the column of the blank: nothing to move
-      const moved = clickedrow === blankrow || clickedcol === blankcol;
+      // nothing to move: click on the blank itself or not in the row / column of the blank
+      if (clickedrow === blankrow && clickedcol === blankcol) {
+        return;
+      }
 
-      if (!moved) {
+      if (clickedrow !== blankrow && clickedcol !== blankcol) {
         return;
       }
 
@@ -187,16 +199,15 @@ class Matrix {
       this.onMove?.();
     };
 
-    this.parent.addEventListener("touchstart", event);
-    this.parent.addEventListener("mousedown", event);
+    // one event for mouse, finger and pen (needs "touch-action: none" in css, see .rubiks in Rubiks.css)
+    this.parent.addEventListener("pointerdown", event);
 
     this.event = event;
   }
 
   unmount() {
     if (this.event) {
-      this.parent.removeEventListener("touchstart", this.event);
-      this.parent.removeEventListener("mousedown", this.event);
+      this.parent.removeEventListener("pointerdown", this.event);
     }
   }
 }

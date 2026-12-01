@@ -14,6 +14,8 @@ import SoundsRandom from "./SoundsRandom.ts";
 
 import SoundsSet from "./SoundsSet.ts";
 
+import softTap from "./softTap.ts";
+
 import q from "./q.ts";
 
 const th = thFactory("Rubiks.ts");
@@ -27,7 +29,8 @@ export type RubiksOptions = {
   stateSet: (key: string, value: string) => void;
 };
 
-// sounds available for the move of a tile, only the one chosen in MOVE_SOUND is downloaded
+// recorded sounds available for the move of a tile, only the one chosen in MOVE_SOUND is downloaded
+// all of them are quite loud and distinct, see MOVE_VOLUME
 const clickSounds = {
   "pop-pff": "https://stopsopa.github.io/sounds/click/pop-low.wav",
   "pop-funny": "https://stopsopa.github.io/sounds/click/mixkit-electric-pop-2365.wav",
@@ -38,8 +41,14 @@ const clickSounds = {
   pruiii: "https://stopsopa.github.io/sounds/click/pruiii.wav",
 };
 
-// played every time a tile (or a row of tiles) moves, change it to any key of clickSounds
-const MOVE_SOUND: keyof typeof clickSounds = "pop";
+// played every time a tile (or a row of tiles) moves:
+//   "soft"                - discreet generated sound, see softTap.ts
+//   any key of clickSounds - recorded sound
+//   null                  - silence
+const MOVE_SOUND = "soft" as "soft" | keyof typeof clickSounds | null;
+
+// 0 (silence) to 1 (full volume)
+const MOVE_VOLUME = 0.15;
 
 type DialogBlock = "opt" | "win";
 
@@ -168,7 +177,9 @@ class Rubiks {
 
     this.soundAction = new SoundsSet(clickSounds);
 
-    this.soundAction.preload(MOVE_SOUND);
+    if (MOVE_SOUND !== null && MOVE_SOUND !== "soft") {
+      this.soundAction.preload(MOVE_SOUND);
+    }
 
     this.init();
   }
@@ -211,7 +222,7 @@ class Rubiks {
     }
 
     this.mt = new Matrix("top", q(this.parent, ".top"), this.rows, false, () => {
-      this.soundAction.play(MOVE_SOUND);
+      this.moveSound();
 
       this.checkPlayer2();
     });
@@ -219,7 +230,7 @@ class Rubiks {
     this.mm = new Matrix("mid", q(this.parent, ".mid"), this.rows - 2, true);
 
     this.mb = new Matrix("bot", q(this.parent, ".bot"), this.rows, false, () => {
-      this.soundAction.play(MOVE_SOUND);
+      this.moveSound();
 
       this.checkPlayer1();
     });
@@ -314,6 +325,20 @@ class Rubiks {
         this.parent.removeEventListener("input", event);
       });
     }
+  }
+
+  moveSound() {
+    if (MOVE_SOUND === null) {
+      return;
+    }
+
+    if (MOVE_SOUND === "soft") {
+      softTap(MOVE_VOLUME);
+
+      return;
+    }
+
+    this.soundAction.play(MOVE_SOUND, MOVE_VOLUME);
   }
 
   /**
