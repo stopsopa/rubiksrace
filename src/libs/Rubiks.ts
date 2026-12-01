@@ -202,6 +202,11 @@ class Rubiks {
     <button type="button" data-function="options" aria-label="Menu">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z" /></svg>
     </button>
+    <!-- just under the menu button. Hidden where the browser can't do it (iPhone), icon follows the state: see fullscreenchange -->
+    <button type="button" data-function="fullscreen" aria-label="Full screen" aria-pressed="false">
+      <svg class="enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" /></svg>
+      <svg class="exit" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z" /></svg>
+    </button>
   </div>
   <div class="bot">
     <div>
@@ -615,6 +620,29 @@ class Rubiks {
       });
     }
 
+    // full screen: the whole page goes there (not only the game), so the dialogs and the toasts work as usual.
+    // It can be left also without the button (Esc, a gesture of the system), so the state is read from the browser
+    {
+      const button = q<HTMLButtonElement>(this.parent, `button[data-function="fullscreen"]`);
+
+      button.hidden = !document.fullscreenEnabled;
+
+      const event = () => {
+        const on = Boolean(document.fullscreenElement);
+
+        this.parent.classList.toggle("fullscreen", on);
+
+        button.setAttribute("aria-pressed", String(on));
+
+        button.setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
+      };
+      event();
+      document.addEventListener("fullscreenchange", event);
+      unmountEvents.push(() => {
+        document.removeEventListener("fullscreenchange", event);
+      });
+    }
+
     // dialog presenting the winner can be left only with the "Shuffle" button, not with Esc
     {
       const cancel = (e: Event) => {
@@ -804,6 +832,12 @@ class Rubiks {
 
         if (target.closest(`button[data-function="options"]`)) {
           this.optionsOpen("opt");
+
+          return;
+        }
+
+        if (target.closest(`button[data-function="fullscreen"]`)) {
+          this.fullscreenToggle();
 
           return;
         }
@@ -1323,6 +1357,24 @@ class Rubiks {
   }
 
   /**
+   * Button under the menu button: turns the full screen on and off.
+   * Icon and labels are updated by the "fullscreenchange" event, here is only the request
+   */
+  async fullscreenToggle() {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        // hides also the bars of the browser and of the system where it is possible
+        await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+      }
+    } catch (e) {
+      // the browser refused (for example an iframe without the permission)
+      this.toast("Full screen is not available here");
+    }
+  }
+
+  /**
    * Decides how big the boards and the pattern are, to fill the screen as much as possible:
    *   two players:   board, pattern, board   stacked one under another
    *   single player: pattern, board   stacked (vertical view), or one next to another (horizontal view, class
@@ -1389,7 +1441,13 @@ class Rubiks {
     this.parent.classList.toggle("side-by-side", sideBySide);
 
     // menu button lives in the top left corner (8px + 44px + 8px), in two players mode the board can reach there
-    this.parent.classList.toggle("menu-aside", !single && (width - board) / 2 < 60);
+    const aside = !single && (width - board) / 2 < 60;
+
+    this.parent.classList.toggle("menu-aside", aside);
+
+    // ... and the full screen button, which normally sits under the menu button (2 x 44px + 3 x 8px), doesn't fit
+    // next to a low pattern: then it goes to the right of the menu button (a low pattern is also a narrow one)
+    this.parent.classList.toggle("menu-row", aside && pattern + gap < 112);
 
     this.mt.resize(board);
     this.mm.resize(pattern);

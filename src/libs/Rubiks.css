@@ -7,7 +7,7 @@
  *     .top      board of player 2 (hidden in single player mode)
  *     .topstat
  *     .mid      pattern to assemble
- *     .botstat  options button
+ *     .botstat  options button, full screen button
  *     .bot      board of player 1
  *     dialog
  *
@@ -298,9 +298,35 @@
 .rubiks.menu-aside > div.botstat {
   position: relative;
 }
+/* full screen button: just under the menu button */
+.rubiks > div.botstat button[data-function="fullscreen"] {
+  top: 60px;
+}
+.rubiks > div.botstat button[hidden] {
+  display: none;
+}
 .rubiks.menu-aside > div.botstat button {
   top: auto;
+  bottom: 60px;
+}
+.rubiks.menu-aside > div.botstat button[data-function="fullscreen"] {
+  top: auto;
   bottom: 8px;
+}
+/* set by Rubiks.ts layout() together with menu-aside when the pattern is too low for two buttons one under another */
+.rubiks.menu-aside.menu-row > div.botstat button {
+  bottom: 8px;
+}
+.rubiks.menu-aside.menu-row > div.botstat button[data-function="fullscreen"] {
+  left: 60px;
+}
+/* one icon at a time: class "fullscreen" is set by Rubiks.ts on the "fullscreenchange" event */
+.rubiks > div.botstat button svg.exit,
+.rubiks.fullscreen > div.botstat button svg.enter {
+  display: none;
+}
+.rubiks.fullscreen > div.botstat button svg.exit {
+  display: block;
 }
 .rubiks > div.botstat button svg {
   display: block;
