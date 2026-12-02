@@ -1,0 +1,11 @@
+{
+  // typechecking of the service worker (src/sw.ts): it runs in a worker, not in a page, so it has different globals
+  // (lib "WebWorker" instead of "DOM", the two can't be mixed). Transpiled with everything else by tsconfig.build.json
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "WebWorker"],
+    "types": []
+  },
+  "include": ["src/sw.ts"],
+  "exclude": []
+}

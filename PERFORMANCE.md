@@ -52,12 +52,18 @@ and does not need the page's main thread. Everything below is a way to make a mo
 ### 5. The background animates itself
 
 - **Where:** `Background.ts`. Each brick is an element with `will-change: transform` and **one** animation
-  (Web Animations API) covering its whole trip across the screen.
+  (Web Animations API) for as long as it moves straight: from one bounce to the next one.
 - **Why:** the first version redrew a full-screen `<canvas>` 30 times per second. After the tiles were fixed it was the
-  most expensive thing in the game. Now the browser runs the animation on the compositor; JavaScript wakes up only when
-  a brick leaves the screen (once every minute or two per brick).
-- **Measured:** main-thread work per move with the background on: 70.7ms -> 34.5ms (5 x 5), 105.1ms -> 47.0ms (9 x 9).
-- **Breaks it:** `requestAnimationFrame` loops, timers, or animating anything other than `transform` / `opacity`.
+  most expensive thing in the game. Now the browser runs the animations on the compositor.
+- **The bricks bounce off each other** (they never overlap), and that needs JavaScript, but not on every frame:
+  `look()` reads where the bricks are from their animations, does plain arithmetic (`bounce.ts`, no DOM), and
+  calculates when two bricks can touch at the earliest. It sleeps until then: seconds while they are far apart,
+  down to 60ms only while two of them are about to meet. The DOM is touched only at a bounce (two new animations)
+  and when a brick leaves the screen. Nothing runs while the page is hidden.
+- **Measured:** main-thread work per move with the background on: 70.7ms -> 34.5ms (5 x 5), 105.1ms -> 47.0ms (9 x 9)
+  (before the bricks could bounce; a look at the bricks is a few dozen of multiplications, a few times per second at most).
+- **Breaks it:** `requestAnimationFrame` loops, writing styles of the bricks on a timer, or animating anything other
+  than `transform` / `opacity`.
 
 ### 6. Heavy pictures are made once, as bitmaps
 

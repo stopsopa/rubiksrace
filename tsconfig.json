@@ -32,5 +32,7 @@
 
     "noEmit": true
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts"],
+  // the service worker has its own globals: tsconfig.sw.json
+  "exclude": ["src/sw.ts"]
 }

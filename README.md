@@ -36,7 +36,7 @@ pnpm install
 
 /bin/bash dev.sh            # xx start        - tsc + esbuild in watch mode + server: http://localhost:4292/src/game.html
 /bin/bash build.sh          # xx build        - one time build (the same is executed in github actions)
-pnpm run typecheck          # xx typecheck    - typechecking only, emits nothing
+pnpm run typecheck          # xx typecheck    - typechecking only, emits nothing (game, service worker, pages: three tsconfigs)
 pnpm run transpile          # xx transpile    - transpilation only, no typechecking
 pnpm run bundle             # xx bundle       - esbuild: the only bundled part, see "Account of the leaderboard" below
 /bin/bash test.sh           # unit tests (node:test, straight from *.test.ts files)
@@ -105,11 +105,21 @@ Burger button opens the menu with four tabs:
 
 - **Rules** - the goal of the game and how to move the tiles (the menu opens on it the first time)
 - **Player** - two players / single player, name of the player. For a single player also the view: vertical (the pattern above the board) or horizontal (the pattern next to the board). Until one is picked the game takes the one which gives the bigger board, so horizontal on a wide screen
-- **Settings** - style of the tiles (ceramic, glass, slime... each is a plugin in `src/styles/`, see [PLUGIN_LIKE_STYLES.md](PLUGIN_LIKE_STYLES.md); "Plain" is the fastest), animated background on / off, movement of the tiles: duration and easing (all 31 functions known from [easings.net](https://easings.net), each shown as a curve, [src/libs/easings.ts](src/libs/easings.ts)), animated background on / off (tilted bricks slowly drifting up and down behind the boards, [src/libs/Background.ts](src/libs/Background.ts)), size of the board (5 × 5 classic, 7 × 7, 9 × 9; the pattern is always 2 smaller), sound of the move, each player picks own one (or "No sound"). List of sounds: [src/libs/moveSounds.ts](src/libs/moveSounds.ts)
+- **Settings** - style of the tiles (ceramic, glass, slime... each is a plugin in `src/styles/`, see [PLUGIN_LIKE_STYLES.md](PLUGIN_LIKE_STYLES.md); "Plain" is the fastest), animated background on / off, movement of the tiles: duration and easing (all 31 functions known from [easings.net](https://easings.net), each shown as a curve, [src/libs/easings.ts](src/libs/easings.ts)), animated background on / off (tilted bricks slowly drifting behind the boards, each in its own random direction: all made of tiles half the size of a tile of the board, they bounce off each other like solid things (the angle and the spin after a hit depend on where they touched) and never overlap, [src/libs/Background.ts](src/libs/Background.ts), physics in [src/libs/bounce.ts](src/libs/bounce.ts)), size of the board (5 × 5 classic, 7 × 7, 9 × 9; the pattern is always 2 smaller), sound of the move, each player picks own one (or "No sound"). List of sounds: [src/libs/moveSounds.ts](src/libs/moveSounds.ts), vibration on / off (a short buzz on every move, a longer one after a win; the switch is shown only on devices which can vibrate, so not on iPhone / iPad, [src/libs/haptics.ts](src/libs/haptics.ts))
 - **Leaderboard** - optional sign in (see "Account of the leaderboard" below), wins of each player in two players games and the best times of single player games (separately for each size of the board)
 
 Just under the burger button there is the full screen button: it turns the full screen on and off
-(the icon shows which one it will be). It is hidden in browsers which can't do it (Safari on iPhone).
+(the icon shows which one it will be). It is hidden in browsers which can't do it (Safari on iPhone),
+and in the game installed as an app when the system already opened it in full screen.
+
+## Countdown (two players)
+
+Every round of two players starts with "3, 2, 1, GO": a number over each board (the top one upside down, for the player
+on the other side), with a beep. Until "GO" the boards are locked and the pattern is hidden, so both players start
+at the same moment and nobody plans the moves earlier. When a round starts: page load, "Shuffle", new size of the board,
+switching from single player to two players. Under the open menu the countdown waits, and starts from 3 when the menu
+is closed. The beeps are silent when both players picked "No sound". A single player has no countdown:
+the clock starts with the first move. Timing: [src/libs/countdown.ts](src/libs/countdown.ts), the rest: `countdownBegin()` in `Rubiks.ts`.
 
 In two players mode the menu can be turned to the other player with a finger: drag the strip at its top
 (written upside down, for the player on the other side of the screen) or any empty area of the menu
@@ -134,6 +144,39 @@ so the leaderboard is separate for each device and browser. Logic of the leaderb
 
 Tabs are [vanilla-tabs](https://github.com/stopsopa/tabs) (`css/vanilla-tabs.css`, `src/vendor/vanilla-tabs.ts`),
 forms are [gcp-css](https://github.com/stopsopa/gcp-css) (`css/gcp-css.css`).
+
+## Installable app (PWA)
+
+The game can be installed as an app: an icon on the home screen, no bars of the browser, and it works offline.
+
+- Android / Chrome / Edge: menu of the browser -> "Install app" (or "Add to Home screen")
+- iPhone / iPad: Share -> "Add to Home Screen". Safari on iPhone can't do full screen for a page, this is the way to get it
+
+What makes it work:
+
+| file                                                 | what                                                                                           |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| [src/manifest.webmanifest](src/manifest.webmanifest) | name, icons, colours, how the app opens (full screen where possible, otherwise standalone)     |
+| `src/img/icon-*.png`, `apple-touch-icon.png`         | icons, made from [src/img/icon.svg](src/img/icon.svg) by `node tools/icons.mjs`                |
+| [src/sw.ts](src/sw.ts)                               | service worker: keeps the files of the game in the browser (described at the top of that file) |
+| [src/game.html](src/game.html)                       | links to the manifest and the icons, tags for iPhone / iPad                                    |
+
+How the service worker works together with the deploy ([.github/version_assets.sh](.github/version_assets.sh)):
+
+- files with the version in the url (`src/<commit>/...`, `...?v=<commit>`) never change: taken from the cache, and all of them
+  are downloaded when the worker is installed (the list is `src/precache.json`, generated by the deploy).
+  After one visit the whole game works offline, also the styles of the tiles nobody picked yet
+- everything else (`game.html`) always comes from the network, the cache is only for when there is no network.
+  So a new deploy is visible at once
+- the deploy writes the commit into `src/sw.js`: that is how a browser notices a new version. The new worker takes over
+  at once and removes the files of the previous version
+
+Offline there is no gif after a win (the picture from the repository is shown), no recorded sounds which were never
+played, and no signing in to the leaderboard.
+
+During development (`dev.sh`) nothing has a version, so the worker takes everything from the network and nothing gets stale.
+It still keeps a copy of what was loaded: with the server stopped the page can open from that copy. To get rid of it:
+DevTools -> Application -> Service workers -> Unregister (and "Clear site data").
 
 ## Debug mode
 

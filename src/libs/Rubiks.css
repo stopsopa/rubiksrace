@@ -58,7 +58,7 @@
   padding-top: var(--edge-padding);
 }
 
-/* ---- decoration: bricks slowly drifting behind the boards, made and animated by Background.ts */
+/* ---- decoration: bricks slowly drifting behind the boards and bouncing off each other, made and animated by Background.ts */
 
 .rubiks > div.background {
   position: absolute;
@@ -426,6 +426,54 @@
   font-family: ui-monospace, Menlo, Consolas, monospace;
   font-size: 12px;
   text-align: center;
+}
+
+/* ---- countdown before a round of two players (Rubiks.ts countdownBegin()): "3, 2, 1, GO".
+   Lies over the whole game, one half for each player with the text in the middle of it, so over the board of that player.
+   Classes on .rubiks:  counting - from the start of the round until "GO": the boards are dimmed (and locked by Rubiks.ts),
+                                   the pattern is hidden, so nobody can plan the moves before the start
+                        go       - a moment after it: only the text "GO", the game is already on
+   z-index 0: above the tiles (it comes later in the html), below the buttons of the menu and of the full screen */
+.rubiks > .countdown {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: none;
+  flex-direction: column;
+  /* the buttons under it work as usual */
+  pointer-events: none;
+}
+.rubiks.counting > .countdown,
+.rubiks.go > .countdown {
+  display: flex;
+}
+.rubiks.counting > .countdown {
+  background-color: rgb(0 0 0 / 0.6);
+}
+.rubiks > .countdown > span {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 30vmin;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow:
+    0 0 0.12em rgb(0 0 0 / 0.9),
+    0 0.04em 0 rgb(0 0 0 / 0.6);
+}
+/* two letters, and the players are already looking at the tiles under it */
+.rubiks.go > .countdown > span {
+  font-size: 20vmin;
+}
+/* for the player sitting on the other side of the screen */
+.rubiks > .countdown > span:first-child {
+  rotate: 180deg;
+}
+/* visibility is inherited by the tiles, and (unlike opacity) changing it costs nothing */
+.rubiks.counting > div.mid > div > div {
+  visibility: hidden;
 }
 
 /* ---- toast: short message in the bottom left corner (Rubiks.ts toast()), now: the style picked with [ and ] */

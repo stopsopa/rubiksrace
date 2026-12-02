@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!--
+    Icon of the game installed as an app (src/manifest.webmanifest): a pattern 3 x 3 in the colours of the tiles (Rubiks.css).
+    The background fills the whole square and the tiles stay inside the middle 62%: systems cut icons to their own shapes
+    (circle, rounded square - "maskable" icons), nothing important can be closer to the edge.
+    The png files next to this one are made from it:  node tools/icons.mjs
+  -->
+  <rect width="512" height="512" fill="#000000" />
+  <g>
+    <rect x="100" y="100" width="96" height="96" rx="12" fill="#cd071e" />
+    <rect x="208" y="100" width="96" height="96" rx="12" fill="#feed00" />
+    <rect x="316" y="100" width="96" height="96" rx="12" fill="#3f67bb" />
+    <rect x="100" y="208" width="96" height="96" rx="12" fill="#46a12a" />
+    <rect x="208" y="208" width="96" height="96" rx="12" fill="#ffffff" />
+    <rect x="316" y="208" width="96" height="96" rx="12" fill="#f29538" />
+    <rect x="100" y="316" width="96" height="96" rx="12" fill="#feed00" />
+    <rect x="208" y="316" width="96" height="96" rx="12" fill="#3f67bb" />
+    <rect x="316" y="316" width="96" height="96" rx="12" fill="#cd071e" />
+  </g>
+</svg>

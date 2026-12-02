@@ -33,6 +33,12 @@ import dragRotate from "./dragRotate.ts";
 
 import gamepads from "./gamepads.ts";
 
+import countdown from "./countdown.ts";
+
+import vibrate, { canVibrate, MOVE as HAPTIC_MOVE, WIN as HAPTIC_WIN } from "./haptics.ts";
+
+import tapSynth, { prepare as prepareSynth, type TapPreset } from "./tapSynth.ts";
+
 import Background from "./Background.ts";
 
 import loadStyle from "../styles/loader.ts";
@@ -127,6 +133,19 @@ type Player = keyof typeof MOVE_PITCH;
 // how long (ms) the finished board is left to look at, after its animation and before the dialog presenting the winner
 const WIN_PAUSE = 500;
 
+// two players: every round starts with "3, 2, 1, GO", until then the boards are locked and the pattern is hidden.
+// ms between the numbers, and how long "GO" stays on the screen (the players can already move then)
+const COUNTDOWN_FROM = 3;
+
+const COUNTDOWN_STEP = 800;
+
+const COUNTDOWN_GO = 600;
+
+// beeps of the countdown (generated, see tapSynth.ts): the same short one for every number, a higher and longer one for "GO"
+const COUNTDOWN_BEEP: TapPreset = { wave: "sine", from: 660, to: 640, duration: 0.14 };
+
+const COUNTDOWN_BEEP_GO: TapPreset = { wave: "sine", from: 990, to: 960, duration: 0.45 };
+
 // keyboard, only in single player mode: which arrow key slides a tile in which direction
 const KEYS: Record<string, Direction> = {
   ArrowUp: "Up",
@@ -184,6 +203,13 @@ class Rubiks {
   finished: boolean = false;
   // number of the round, grows with every shuffle: lets things which wait (see win()) notice that their round is gone
   round: number = 0;
+  // two players: true from the start of a round until "GO" (the boards are locked), see countdownBegin()
+  counting: boolean = false;
+  // stops the running countdown (it is not running while the menu is open)
+  countdownCancel?: () => void;
+  countdownGoTimer?: ReturnType<typeof setTimeout>;
+  // vibration on a move and after a win (devices which can do it), picked in the menu
+  haptics: boolean = true;
 
   constructor(parent: HTMLElement, opt?: Partial<RubiksOptions>) {
     this.opt = {
@@ -353,6 +379,17 @@ class Rubiks {
                 <label for="rubiks-sound-player2">Sound of player 2</label>
                 <div class="helper-text">Always a bit higher than the sound of player 1.</div>
               </div>
+              <!-- hidden on devices which can't vibrate (iPhone, iPad), see haptics.ts -->
+              <div class="haptics">
+                <h2>Vibration</h2>
+                <div class="checkbox-wrapper">
+                  <input type="checkbox" id="rubiks-haptics" class="haptics-switch" />
+                  <label for="rubiks-haptics">Vibrate the device</label>
+                  <div class="helper-text">
+                    A short buzz on every move and a longer one after a win. Only on devices which can vibrate.
+                  </div>
+                </div>
+              </div>
             </div>
             <div class="gcp-css">
               <!-- visible only when the game was given opt.account, filled by renderAccount() -->
@@ -381,6 +418,9 @@ class Rubiks {
       </div>
     </form>
   </dialog>
+  <!-- two players: "3, 2, 1, GO" before a round. One number for each player, each over own board,
+       the top one upside down (for the player on the other side of the screen), see countdownBegin() -->
+  <div class="countdown" aria-hidden="true"><span></span><span></span></div>
   <!-- short message in the bottom left corner (name of the style picked with the keys [ and ]) -->
   <div class="toast" role="status" aria-live="polite"></div>`,
       getImage: async (imagebox) => {
@@ -470,6 +510,15 @@ class Rubiks {
 
     // on by default, can be turned off in the menu
     this.background.setEnabled(this.opt.stateGet("background") !== "off");
+
+    // vibration: on by default, can be turned off in the menu (which doesn't show it on devices which can't vibrate)
+    this.haptics = this.opt.stateGet("haptics") !== "off";
+
+    q(this.parent, "dialog .haptics").hidden = !canVibrate();
+
+    prepareSynth(COUNTDOWN_BEEP);
+
+    prepareSynth(COUNTDOWN_BEEP_GO);
 
     // size of the board
     this.rows = DEFAULT_SIZE;
@@ -625,10 +674,14 @@ class Rubiks {
     {
       const button = q<HTMLButtonElement>(this.parent, `button[data-function="fullscreen"]`);
 
-      button.hidden = !document.fullscreenEnabled;
+      // the game installed as an app (see "Installable app" in README.md) can be opened by the system in full screen
+      // already: then there is nothing to turn on. The same media query matches also after the button did it.
+      const app = window.matchMedia("(display-mode: fullscreen)");
 
       const event = () => {
         const on = Boolean(document.fullscreenElement);
+
+        button.hidden = !document.fullscreenEnabled || (!on && app.matches);
 
         this.parent.classList.toggle("fullscreen", on);
 
@@ -638,8 +691,10 @@ class Rubiks {
       };
       event();
       document.addEventListener("fullscreenchange", event);
+      app.addEventListener("change", event);
       unmountEvents.push(() => {
         document.removeEventListener("fullscreenchange", event);
+        app.removeEventListener("change", event);
       });
     }
 
@@ -660,6 +715,20 @@ class Rubiks {
       dialog.addEventListener("close", close);
       unmountEvents.push(() => {
         dialog.removeEventListener("cancel", cancel);
+        dialog.removeEventListener("close", close);
+      });
+    }
+
+    // the countdown doesn't run under the menu: it starts (from the beginning) when the menu is closed,
+    // whatever closed it (the buttons, Esc)
+    {
+      const close = () => {
+        if (this.counting) {
+          this.countdownRun();
+        }
+      };
+      dialog.addEventListener("close", close);
+      unmountEvents.push(() => {
         dialog.removeEventListener("close", close);
       });
     }
@@ -795,6 +864,11 @@ class Rubiks {
         if (target.matches(`input[type="radio"][name="mode"]`)) {
           const single = (target as HTMLInputElement).value === "single";
 
+          // a click on the mode which is already on changes nothing
+          if (single === this.modeIsSingle()) {
+            return;
+          }
+
           this.modeSwitch(single);
 
           this.opt.stateSet("mode", single ? "one" : "two");
@@ -914,6 +988,17 @@ class Rubiks {
           return;
         }
 
+        if (target.matches(`input.haptics-switch`)) {
+          this.haptics = (target as unknown as HTMLInputElement).checked;
+
+          this.opt.stateSet("haptics", this.haptics ? "on" : "off");
+
+          // let the player feel what was turned on
+          this.haptic(HAPTIC_MOVE * 3);
+
+          return;
+        }
+
         if (target.matches(`select.style`)) {
           if (isStyleName(target.value)) {
             this.pickStyle(target.value);
@@ -962,6 +1047,153 @@ class Rubiks {
       unmountEvents.push(() => {
         this.parent.removeEventListener("change", event);
       });
+    }
+
+    // two players: nobody moves before "GO"
+    this.countdownBegin();
+  }
+
+  /**
+   * Two players: start of a round. The boards are locked and the pattern is hidden, then "3, 2, 1, GO"
+   * (a number over each board, a beep with each one) and both players start at the same moment.
+   * Under the open menu it waits: the numbers start when the menu is closed, and start again after every visit there.
+   * A single player plays against the clock which starts with the first move: no countdown.
+   */
+  countdownBegin() {
+    this.countdownStop();
+
+    if (this.modeIsSingle() || this.finished) {
+      return;
+    }
+
+    this.counting = true;
+
+    this.mt.locked = true;
+
+    this.mb.locked = true;
+
+    // dims the boards and hides the pattern, see Rubiks.css
+    this.parent.classList.add("counting");
+
+    if (!q<HTMLDialogElement>(this.parent, "dialog").open) {
+      this.countdownRun();
+    }
+  }
+
+  /**
+   * (Re)starts the numbers of the countdown which was begun with countdownBegin()
+   */
+  countdownRun() {
+    this.countdownCancel?.();
+
+    this.countdownCancel = countdown({
+      from: COUNTDOWN_FROM,
+      step: COUNTDOWN_STEP,
+      onTick: (n) => {
+        this.countdownShow(String(n), COUNTDOWN_STEP);
+
+        this.countdownBeep(COUNTDOWN_BEEP);
+      },
+      onDone: () => {
+        this.counting = false;
+
+        this.mt.locked = false;
+
+        this.mb.locked = false;
+
+        this.parent.classList.remove("counting");
+
+        // "GO" stays for a moment over the boards which can already be played
+        this.parent.classList.add("go");
+
+        this.countdownShow("GO", COUNTDOWN_GO, true);
+
+        this.countdownBeep(COUNTDOWN_BEEP_GO);
+
+        this.countdownGoTimer = setTimeout(() => this.countdownStop(), COUNTDOWN_GO);
+      },
+    });
+  }
+
+  /**
+   * The menu was opened during the countdown: the numbers disappear, the boards stay locked
+   */
+  countdownPause() {
+    this.countdownCancel?.();
+
+    this.countdownShow("", 0);
+  }
+
+  /**
+   * End of the countdown, whatever state it is in: nothing on the screen, nothing waiting.
+   * It doesn't unlock the boards: that is done by "GO", or by whoever stops the countdown earlier
+   */
+  countdownStop() {
+    this.countdownCancel?.();
+
+    this.countdownCancel = undefined;
+
+    clearTimeout(this.countdownGoTimer);
+
+    this.counting = false;
+
+    this.parent.classList.remove("counting", "go");
+
+    this.countdownShow("", 0);
+  }
+
+  /**
+   * Puts the text in front of both players and animates it: a number pops in and fades before the next one,
+   * "GO" grows and disappears. Without the animation for a player who asked the system to reduce motion.
+   *
+   * @param duration - ms the text is on the screen
+   */
+  countdownShow(text: string, duration: number, go: boolean = false) {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    this.parent.querySelectorAll<HTMLElement>(":scope > .countdown > span").forEach((span) => {
+      span.getAnimations().forEach((animation) => animation.cancel());
+
+      span.textContent = text;
+
+      if (text === "" || reduced) {
+        return;
+      }
+
+      // "scale", not "transform": the number of the player at the top is turned with "rotate" in Rubiks.css
+      span.animate(
+        go
+          ? [
+              { scale: "0.7", opacity: 1 },
+              { scale: "1.25", opacity: 1, offset: 0.5 },
+              { scale: "1.6", opacity: 0 },
+            ]
+          : [
+              { scale: "1.5", opacity: 0 },
+              { scale: "1", opacity: 1, offset: 0.2 },
+              { scale: "1", opacity: 1, offset: 0.75 },
+              { scale: "0.85", opacity: 0 },
+            ],
+        { duration, easing: "ease-out", fill: "forwards" },
+      );
+    });
+  }
+
+  /**
+   * Beep of the countdown. Silent when both players picked "No sound": somebody wants the game quiet
+   */
+  countdownBeep(preset: TapPreset) {
+    if (players.some((player) => this.sound[player] !== "none")) {
+      tapSynth(preset, MOVE_VOLUME * 1.6);
+    }
+  }
+
+  /**
+   * Vibration of the device, when it is turned on in the menu
+   */
+  haptic(pattern: number | number[]) {
+    if (this.haptics) {
+      vibrate(pattern);
     }
   }
 
@@ -1168,6 +1400,8 @@ class Rubiks {
   moved(player: Player) {
     // first thing: nothing should delay the sound
     this.moveSound(player);
+
+    this.haptic(HAPTIC_MOVE);
 
     // clock of the round starts with the first move of anybody
     if (this.roundStart === null) {
@@ -1452,6 +1686,9 @@ class Rubiks {
     this.mt.resize(board);
     this.mm.resize(pattern);
     this.mb.resize(board);
+
+    // bricks of the background are made of tiles half the size of the tiles of the boards
+    this.background.setTile(this.mb.boxWidth ?? 0);
   }
 
   checkPlayer1(force: boolean = false) {
@@ -1476,6 +1713,9 @@ class Rubiks {
    */
   async win(player: Player) {
     this.finished = true;
+
+    // only when the win is forced with the debug keys: nobody can move during the countdown
+    this.countdownStop();
 
     this.mt.locked = true;
 
@@ -1529,6 +1769,8 @@ class Rubiks {
     }
 
     this.soundWin.randomPlay();
+
+    this.haptic(HAPTIC_WIN);
   }
 
   /**
@@ -1585,6 +1827,11 @@ class Rubiks {
    * @param side - which player the dialog should be turned to
    */
   optionsOpen(block: DialogBlock, side: Player = "player1") {
+    // goes on (from the beginning) when the menu is closed, see the "close" event of the dialog in init()
+    if (this.counting) {
+      this.countdownPause();
+    }
+
     this.setSide(side);
 
     this.showDialogBlock(block);
@@ -1614,6 +1861,8 @@ class Rubiks {
 
     q<HTMLInputElement>(this.parent, `input.background-switch`).checked = this.background.enabled;
 
+    q<HTMLInputElement>(this.parent, `input.haptics-switch`).checked = this.haptics;
+
     q<HTMLSelectElement>(this.parent, `select.style`).value = this.styleName;
 
     if (block === "opt") {
@@ -1636,6 +1885,8 @@ class Rubiks {
   }
 
   unmount(empty: boolean = false) {
+    this.countdownStop();
+
     if (typeof this.unmountResize === "function") {
       this.unmountResize();
     }
@@ -1673,6 +1924,20 @@ class Rubiks {
     this.setSide(this.side);
 
     this.resizeEvent?.();
+
+    if (single) {
+      // nobody to wait for anymore
+      if (this.counting) {
+        this.countdownStop();
+
+        this.mt.locked = false;
+
+        this.mb.locked = false;
+      }
+    } else {
+      // the second player joins: a fair start for both (after the menu is closed)
+      this.countdownBegin();
+    }
   }
 
   /**

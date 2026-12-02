@@ -110,6 +110,20 @@ window.instance = rubiks(document.querySelector<HTMLElement>(".rubiks"), {
   }
 }
 
+// Service worker (src/sw.ts): keeps the files of the game in the browser, so it starts also without the network,
+// and makes the game installable as an app. See "Installable app" in README.md.
+// Always src/sw.js, next to the html page: this file can live in src/<version>/ (see .github/version_assets.sh),
+// the worker can't, the browser checks that one url for updates.
+// After the page is loaded: the first visit should not share the network with it
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register(new URL("./sw.js", document.baseURI)).catch((e) => {
+      // the game works without it (http without localhost, private mode of some browsers...)
+      console.log("rubiks-mount.entry.ts: service worker not registered", e);
+    });
+  });
+}
+
 // from: https://stackoverflow.com/a/52201924
 "gesturestart gesturechange gestureend".split(" ").forEach((n) => {
   document.addEventListener(n, function (e) {

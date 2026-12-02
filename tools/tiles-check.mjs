@@ -159,6 +159,9 @@ try {
 
       await page.goto(`${base}/src/game.html`, { waitUntil: "networkidle0" });
 
+      // two players: the round starts with "3, 2, 1, GO", until it is gone the boards are locked and covered
+      await page.waitForFunction(() => !document.querySelector(".rubiks.counting, .rubiks.go"), { timeout: 10000 });
+
       await sleep(900);
 
       return { page, errors };

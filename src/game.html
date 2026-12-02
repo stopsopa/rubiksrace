@@ -7,6 +7,19 @@
     <meta name="HandheldFriendly" content="true" />
 
     <title>Rubik's Race</title>
+
+    <!-- the game can be installed as an app (see "Installable app" in README.md): name, icons and how it opens are in
+         the manifest, files are kept for playing offline by sw.js (registered in rubiks-mount.entry.ts).
+         These files are never moved to src/<version>/ (.github/version_assets.sh): their urls have to stay the same -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./img/icon-192.png" />
+    <!-- iPhone / iPad: "Share > Add to Home Screen", they take the icon and the name from here -->
+    <link rel="apple-touch-icon" href="./img/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Rubik's Race" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <link rel="stylesheet" href="../css/normalize.css" />
     <style>
       .parent {

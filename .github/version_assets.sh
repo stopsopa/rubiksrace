@@ -13,6 +13,11 @@
 # and the html files (the only ones with stable urls) are changed to load everything from there.
 # Imports between the files are relative, so they need no change. New deploy = new urls of everything at once.
 #
+# The service worker (src/sw.js, see src/sw.ts) also keeps its url, and is told about the deploy here:
+#   - the version is written into it: a browser installs a new worker when that file is different than the one it has
+#   - src/precache.json is generated: list of all files of this version, the worker downloads them when it is installed,
+#     so the game works offline after one visit
+#
 # Usage:
 #
 #   /bin/bash .github/version_assets.sh              version from env var GITHUB_SHA (first 8 characters)
@@ -88,9 +93,56 @@ do
   rm "${HTML}.bak"
 done
 
+# ---- service worker
+
+if [[ ! -f "src/sw.js" ]]; then
+
+  echo "${0} error: src/sw.js doesn't exist, run /bin/bash build.sh first"
+
+  exit 1
+fi
+
+sed -E -i.bak -e "s#^const VERSION = \"dev\";#const VERSION = \"${VERSION}\";#" "src/sw.js"
+
+rm "src/sw.js.bak"
+
+if ! grep -q "^const VERSION = \"${VERSION}\";" "src/sw.js"; then
+
+  echo "${0} error: version was not written to src/sw.js, line >const VERSION = \"dev\";< not found there"
+
+  exit 1
+fi
+
+# urls relative to src/sw.js, the same ones the html files and the modules ask for:
+#   the page, css and env vars (with ?v=), and every file of the game from src/<version>/ a browser can ask for
+{
+  echo "./game.html"
+
+  for CSS in css/*.css
+  do
+    echo "../${CSS}?v=${VERSION}"
+  done
+
+  echo "../build/preprocessed.js?v=${VERSION}"
+
+  (
+    cd src
+    find "${VERSION}" -type f \( -name "*.js" -o -name "*.css" -o -name "*.jpg" -o -name "*.png" -o -name "*.svg" \) \
+      ! -name "sw.js" ! -name "giphy-test.entry.js" | sort | sed -e "s#^#./#"
+  )
+} | sed -e 's#\\#\\\\#g' -e 's#"#\\"#g' -e 's#^#  "#' -e 's#$#",#' | sed -e '$ s#,$##' > "src/precache.list"
+
+{
+  echo "["
+  cat "src/precache.list"
+  echo "]"
+} > "src/precache.json"
+
+rm "src/precache.list"
+
 cat <<EEE
 
-${0}: files copied to ${TARGET}, html files now load:
+${0}: files copied to ${TARGET}, src/sw.js has the version, src/precache.json lists $(grep -c '"' src/precache.json) files, html files now load:
 
 $(grep -hoE "(src|href)=\"[^\"]*${VERSION}[^\"]*\"|from \"[^\"]*${VERSION}[^\"]*\"" src/*.html | sort -u | sed 's/^/    /')
 
