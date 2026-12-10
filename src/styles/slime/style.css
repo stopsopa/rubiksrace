@@ -40,7 +40,32 @@
     inset 0 0 0 1px rgb(0 0 0 / 0.18),
     inset calc(var(--tile-size) * 0.03) calc(var(--tile-size) * 0.035) calc(var(--tile-size) * 0.05)
       rgb(255 255 255 / 0.3),
-    inset calc(var(--tile-size) * -0.04) calc(var(--tile-size) * -0.06) calc(var(--tile-size) * 0.1) rgb(0 0 0 / 0.3);
+    inset calc(var(--tile-size) * -0.04) calc(var(--tile-size) * -0.06) calc(var(--tile-size) * 0.1) rgb(0 0 0 / 0.3),
+    var(--slime-glow);
+
+  /* the glow under the mouse (see below): nothing until the pointer is over the tile */
+  --slime-glow: 0 0 0 0 transparent;
+}
+
+/* ---- glow under the mouse: the game draws it as a shadow of the TILE, which is a rounded square, so around a blob
+   it looks like a frame. Here it is switched off on the tile and drawn as an outer shadow of the face, which has
+   the outline of the blob (and jiggles with it). The face has no mask, so nothing cuts the shadow off */
+@media (hover: hover) {
+  .rubiks[data-style="slime"] > div.top > div > div > div:hover,
+  .rubiks[data-style="slime"] > div.bot > div > div > div:hover {
+    box-shadow: none;
+  }
+  .rubiks[data-style="slime"] > div.top > div > div > div:hover > .face,
+  .rubiks[data-style="slime"] > div.bot > div > div > div:hover > .face {
+    --slime-glow: 0 0 calc(var(--tile-size) * 0.14) calc(var(--tile-size) * 0.015) var(--tile-glow, var(--tile-color));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rubiks[data-style="slime"] .face {
+    transition:
+      filter 0.15s ease,
+      box-shadow 0.15s ease;
+  }
 }
 
 /* ---- the wet highlight: long, bright, a bit tilted streak of light in the top left part.
@@ -91,7 +116,8 @@
   box-shadow:
     inset 0 0 0 1px rgb(40 60 90 / 0.2),
     inset calc(var(--tile-size) * -0.04) calc(var(--tile-size) * -0.06) calc(var(--tile-size) * 0.1)
-      rgb(60 90 130 / 0.28);
+      rgb(60 90 130 / 0.28),
+    var(--slime-glow);
 }
 /* on white the highlight can't be whiter than the slime: it is shown with a soft bluish shadow under the streak */
 .rubiks[data-style="slime"] [data-color="WHITE"] .face::before {

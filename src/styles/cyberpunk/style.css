@@ -141,3 +141,18 @@
     calc(var(--x) - var(--line) / 2) 100%,
     90% 9%;
 }
+
+/* ---- glow under the mouse: the game draws it as a shadow of the TILE, which is a rounded square, so around a panel
+   with two cut corners it sticks out at those corners. Here that shadow is replaced with a drop-shadow filter,
+   which follows what is really painted (the cut corners, the glitch after a move).
+   It has to be on the tile and not on the face: the face is cut with clip-path, and clip-path cuts off
+   the result of a filter of the same element too.
+   Blur of drop-shadow is twice as strong as the same number in box-shadow, so half of the size the game uses
+   gives the same light. Only the one tile under the pointer has the filter, never during a move of all tiles */
+@media (hover: hover) {
+  .rubiks[data-style="cyberpunk"] > div.top > div > div > div:hover,
+  .rubiks[data-style="cyberpunk"] > div.bot > div > div > div:hover {
+    box-shadow: none;
+    filter: drop-shadow(0 0 calc(var(--tile-size) * 0.07) var(--tile-glow, var(--tile-color)));
+  }
+}

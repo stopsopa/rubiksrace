@@ -104,3 +104,20 @@
 .rubiks[data-style="paper-notes"] > div.mid .face {
   --curl: calc(var(--tile-size) * (var(--note-curl, 0.2) + 0.03));
 }
+
+/* ---- glow under the mouse: the game draws it as a shadow of the TILE, which is a straight rounded square, so around
+   a crooked note with a cut corner it looks like a frame. Here it is switched off on the tile and drawn around the paper.
+   The paper is cut with clip-path, which would cut a box-shadow off too, so it is a drop-shadow filter of the face:
+   it follows what is really painted (the tilt, the cut corner, the flutter after a move).
+   "brightness" is repeated from the game, because this replaces its filter. Blur of drop-shadow is twice as strong
+   as the same number in box-shadow, so half of the size the game uses gives the same light */
+@media (hover: hover) {
+  .rubiks[data-style="paper-notes"] > div.top > div > div > div:hover,
+  .rubiks[data-style="paper-notes"] > div.bot > div > div > div:hover {
+    box-shadow: none;
+  }
+  .rubiks[data-style="paper-notes"] > div.top > div > div > div:hover > .face,
+  .rubiks[data-style="paper-notes"] > div.bot > div > div > div:hover > .face {
+    filter: brightness(1.12) drop-shadow(0 0 calc(var(--tile-size) * 0.07) var(--tile-glow, var(--tile-color)));
+  }
+}

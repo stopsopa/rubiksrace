@@ -139,3 +139,11 @@
     rgb(255 255 255 / 0)
   );
 }
+
+/* ---- glow under the mouse: the game draws it as a shadow of the TILE, and the tile has the default, much less
+   rounded corners, so the light would stick out at the corners of the slab. The tile gets the same corners as the face
+   (it paints nothing itself, so this changes only the shape of that shadow) */
+.rubiks[data-style="glass"] > div.top > div > div > div,
+.rubiks[data-style="glass"] > div.bot > div > div > div {
+  border-radius: calc(var(--tile-size) * 0.2);
+}

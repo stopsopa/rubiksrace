@@ -65,7 +65,33 @@
     inset 0 0 calc(var(--tile-size) * 0.12) calc(var(--tile-size) * 0.01) var(--candy-edge),
     inset 0 calc(var(--tile-size) * -0.07) calc(var(--tile-size) * 0.1) calc(var(--tile-size) * -0.03) var(--candy-edge),
     inset 0 calc(var(--tile-size) * -0.025) calc(var(--tile-size) * 0.03) calc(var(--tile-size) * -0.015)
-      rgb(255 255 255 / 0.55);
+      rgb(255 255 255 / 0.55),
+    var(--candy-hover);
+
+  /* the glow under the mouse (see below): nothing until the pointer is over the tile */
+  --candy-hover: 0 0 0 0 transparent;
+}
+
+/* ---- glow under the mouse: the game draws it as a shadow of the TILE, which has the default, much less rounded
+   corners, so the light would stick out at the corners of the sweet. Here it is switched off on the tile and drawn
+   as an outer shadow of the face, which has the shape of the sweet (and wobbles with it).
+   The face has no mask, so nothing cuts the shadow off */
+@media (hover: hover) {
+  .rubiks[data-style="candy"] > div.top > div > div > div:hover,
+  .rubiks[data-style="candy"] > div.bot > div > div > div:hover {
+    box-shadow: none;
+  }
+  .rubiks[data-style="candy"] > div.top > div > div > div:hover > .face,
+  .rubiks[data-style="candy"] > div.bot > div > div > div:hover > .face {
+    --candy-hover: 0 0 calc(var(--tile-size) * 0.14) calc(var(--tile-size) * 0.015) var(--tile-glow, var(--tile-color));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rubiks[data-style="candy"] .face {
+    transition:
+      filter 0.15s ease,
+      box-shadow 0.15s ease;
+  }
 }
 
 /* ---- the big gloss: soft white highlight lying on the upper part, strong at its top and fading down,
