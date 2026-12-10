@@ -22,11 +22,22 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <link rel="stylesheet" href="../css/normalize.css" />
     <style>
+      /* whatever the game doesn't cover (status bar of the iPad in full screen, overscroll) is black, not white */
+      html {
+        background-color: black;
+      }
       .parent {
         position: fixed;
         inset: 0;
         width: 100svw;
         height: 100svh;
+      }
+      /* svw/svh are the size of the screen with the bars of the browser visible, and Safari on the iPad keeps that size
+         also in full screen, where the bars are gone: the game was smaller than the screen, with a white frame around.
+         Here "inset: 0" alone stretches it over the whole screen */
+      :fullscreen .parent {
+        width: auto;
+        height: auto;
       }
       /* "Fork me on GitHub" ribbon: about 3 times smaller than the original, always in the top right corner of the screen.
          Visible only while the menu of the game is open. Everything outside of an open dialog is dimmed and can't be
