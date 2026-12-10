@@ -101,16 +101,21 @@ cached files of the previous deploy with the new ones.
 
 ## Menu
 
-Burger button opens the menu with four tabs:
+Burger button opens the menu with these tabs:
 
 - **Rules** - the goal of the game and how to move the tiles (the menu opens on it the first time)
 - **Player** - two players / single player, name of the player. For a single player also the view: vertical (the pattern above the board) or horizontal (the pattern next to the board). Until one is picked the game takes the one which gives the bigger board, so horizontal on a wide screen
 - **Settings** - style of the tiles (ceramic, glass, slime... each is a plugin in `src/styles/`, see [PLUGIN_LIKE_STYLES.md](PLUGIN_LIKE_STYLES.md); "Plain" is the fastest), animated background on / off, movement of the tiles: duration and easing (all 31 functions known from [easings.net](https://easings.net), each shown as a curve, [src/libs/easings.ts](src/libs/easings.ts)), animated background on / off (tilted bricks slowly drifting behind the boards, each in its own random direction: all made of tiles half the size of a tile of the board, they bounce off each other like solid things (the angle and the spin after a hit depend on where they touched) and never overlap, [src/libs/Background.ts](src/libs/Background.ts), physics in [src/libs/bounce.ts](src/libs/bounce.ts)), size of the board (5 × 5 classic, 7 × 7, 9 × 9; the pattern is always 2 smaller), sound of the move, each player picks own one (or "No sound"). List of sounds: [src/libs/moveSounds.ts](src/libs/moveSounds.ts), vibration on / off (a short buzz on every move, a longer one after a win; the switch is shown only on devices which can vibrate, so not on iPhone / iPad, [src/libs/haptics.ts](src/libs/haptics.ts))
 - **Leaderboard** - optional sign in (see "Account of the leaderboard" below), wins of each player in two players games and the best times of single player games (separately for each size of the board)
 
+- **Install** - how to put the game on the home screen, where it opens in full screen (see "Installable app" below). Only where it can be done and is not done yet: on iPhone / iPad (instruction for Share -> "Add to Home Screen") and in Chrome / Edge / Android when the browser offers the installation (a button for it). [src/libs/install.ts](src/libs/install.ts)
+
 Just under the burger button there is the full screen button: it turns the full screen on and off
 (the icon shows which one it will be). It is hidden in browsers which can't do it (Safari on iPhone),
-and in the game installed as an app when the system already opened it in full screen.
+in the game installed as an app when the system already opened it in full screen, and on iPad:
+Safari there takes quick taps on the tiles for typing on a fake keyboard and interrupts the game with a warning
+("It looks like you are typing while in full screen"), a page can't turn it off. Instead the game shows once
+a hint pointing to the tab "Install".
 
 ## Countdown (two players)
 

@@ -413,6 +413,29 @@
 .rubiks dialog .rules h2 {
   margin-bottom: 4px;
 }
+/* tab "Install": one of the two instructions, picked by data-how (Rubiks.ts) */
+.rubiks dialog .install[data-how="ios"] .how-prompt,
+.rubiks dialog .install[data-how="prompt"] .how-ios,
+.rubiks dialog .install button[hidden] {
+  display: none;
+}
+.rubiks dialog .install ol {
+  margin: 0 0 16px;
+  padding-left: 1.4em;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--gcp-css-text, #3c4043);
+}
+.rubiks dialog .install li {
+  margin-bottom: 8px;
+}
+/* the Share icon, the way it looks in the browser, in the line of the text */
+.rubiks dialog .install li svg {
+  width: 1.3em;
+  height: 1.3em;
+  vertical-align: -0.25em;
+  fill: var(--gcp-css-primary, #1a73e8);
+}
 /* a key of the keyboard mentioned in a text */
 .rubiks dialog kbd {
   display: inline-block;

@@ -35,6 +35,7 @@ import gamepads from "./gamepads.ts";
 
 import countdown from "./countdown.ts";
 
+import { isIOS, isInstalled, type BeforeInstallPromptEvent } from "./install.ts";
 import vibrate, { canVibrate, MOVE as HAPTIC_MOVE, WIN as HAPTIC_WIN } from "./haptics.ts";
 
 import tapSynth, { prepare as prepareSynth, type TapPreset } from "./tapSynth.ts";
@@ -194,6 +195,10 @@ class Rubiks {
   // what mount() of the current style asked to call when another style is picked
   unmountStyle?: () => void;
   toastTimer?: ReturnType<typeof setTimeout>;
+  // Chrome / Edge / Android: the browser offered to install the game, kept for the button in the tab "Install"
+  installPrompt?: BeforeInstallPromptEvent;
+  // puts the tab "Install" into the menu (with one of the two instructions) or takes it out, see the constructor
+  installTab: (how: "ios" | "prompt" | null) => void = () => {};
   // decoration: bricks slowly falling behind the boards
   background: Background;
   // which player the menu / win dialog is turned to: player1 sits at the bottom (dialog as usual),
@@ -228,7 +233,8 @@ class Rubiks {
     <button type="button" data-function="options" aria-label="Menu">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z" /></svg>
     </button>
-    <!-- just under the menu button. Hidden where the browser can't do it (iPhone), icon follows the state: see fullscreenchange -->
+    <!-- just under the menu button. Hidden where the browser can't do it (iPhone) or does it badly (iPad: there is
+         the tab "Install" of the menu instead), icon follows the state: see fullscreenchange -->
     <button type="button" data-function="fullscreen" aria-label="Full screen" aria-pressed="false">
       <svg class="enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" /></svg>
       <svg class="exit" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z" /></svg>
@@ -265,6 +271,8 @@ class Rubiks {
             <button type="button" data-tab="player">Player</button>
             <button type="button" data-tab="settings">Settings</button>
             <button type="button" data-tab="leaderboard">Leaderboard</button>
+            <!-- only where the game can be installed as an app and is not installed yet, see "tab Install" in the constructor -->
+            <button type="button" data-tab="install">Install</button>
           </div>
           <div data-tabs>
             <div class="gcp-css rules">
@@ -402,6 +410,38 @@ class Rubiks {
               </div>
               <div class="leaderboard"></div>
             </div>
+            <!-- data-how="ios" / "prompt" (set by installTab()) picks which of the two instructions is visible -->
+            <div class="gcp-css rules install">
+              <h2>Full screen, as an app</h2>
+              <p>
+                Put the game on the home screen: it opens from its own icon, in <b>full screen</b>, without the bars of
+                the browser, and it works offline.
+              </p>
+              <div class="how-ios">
+                <ol>
+                  <li>
+                    Tap <b>Share</b>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6 7.3 7.3l1.4 1.4L11 6.4V15h2V6.4l2.3 2.3 1.4-1.4L12 2.6zM5 11v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9h-2v9H7v-9H5z" /></svg>
+                    in the bar of the browser. If it is not there, tap <b>⋯</b> first.
+                    No such thing in this browser? Open this page in Safari.
+                  </li>
+                  <li>Scroll the list down and tap <b>Add to Home Screen</b>.</li>
+                  <li>Tap <b>Add</b> in the top right corner.</li>
+                  <li>Close the browser and open the game from the new <b>Rubik's Race</b> icon on the home screen.</li>
+                </ol>
+                <p>
+                  The full screen button is not shown on iPhone and iPad: in the browser the system interrupts the game
+                  with a warning about typing in full screen. The installed game doesn't have this problem.
+                </p>
+              </div>
+              <div class="how-prompt">
+                <p><button type="button" data-function="install">Install</button></p>
+                <p>
+                  Or open the menu of the browser (<b>⋮</b>) and pick <b>Install app</b> or <b>Add to Home screen</b>.
+                  Then open the game from the new <b>Rubik's Race</b> icon.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -421,7 +461,7 @@ class Rubiks {
   <!-- two players: "3, 2, 1, GO" before a round. One number for each player, each over own board,
        the top one upside down (for the player on the other side of the screen), see countdownBegin() -->
   <div class="countdown" aria-hidden="true"><span></span><span></span></div>
-  <!-- short message in the bottom left corner (name of the style picked with the keys [ and ]) -->
+  <!-- short message in the bottom left corner (name of the style picked with the keys [ and ], hint about installing) -->
   <div class="toast" role="status" aria-live="polite"></div>`,
       getImage: async (imagebox) => {
         imagebox.innerHTML = "";
@@ -485,6 +525,46 @@ class Rubiks {
       q(this.parent, 'dialog [data-tab="rules"]').classList.remove("active");
 
       q(this.parent, 'dialog [data-tab="player"]').classList.add("active");
+    }
+
+    // tab "Install": how to put the game on the home screen, where it opens in full screen.
+    // Only where it can be done and is not done yet, everywhere else the tab is taken out of the menu:
+    //   iPhone / iPad:           always, by hand (Share -> "Add to Home Screen"): the tab explains how
+    //   Chrome / Edge / Android: when the browser says so ("beforeinstallprompt"): the tab has a button for it
+    // vanilla-tabs notices a tab added / removed later on its own
+    {
+      const button = q(this.parent, 'dialog [data-tab="install"]');
+
+      const panel = q(this.parent, "dialog [data-tabs] > .install");
+
+      const buttons = button.parentElement as HTMLElement;
+
+      const panels = panel.parentElement as HTMLElement;
+
+      this.installTab = (how) => {
+        if (how) {
+          panel.dataset.how = how;
+
+          buttons.appendChild(button);
+
+          panels.appendChild(panel);
+        } else {
+          button.remove();
+
+          panel.remove();
+        }
+      };
+
+      const ios = isIOS() && !isInstalled();
+
+      this.installTab(ios ? "ios" : null);
+
+      // once: there is no full screen button on iPhone / iPad (see below), this is where to look instead
+      if (ios && this.opt.stateGet("installHint") !== "seen") {
+        this.opt.stateSet("installHint", "seen");
+
+        this.toast("Want full screen?\nMenu → Install", 7000);
+      }
     }
 
     // style of the tiles: list in the menu comes from src/styles/list.ts (names of the directories)
@@ -669,6 +749,30 @@ class Rubiks {
       });
     }
 
+    // tab "Install" in Chrome / Edge / Android: the browser says when the game can be installed and when it was
+    {
+      const prompt = (e: Event) => {
+        this.installPrompt = e as BeforeInstallPromptEvent;
+
+        this.installTab("prompt");
+
+        q<HTMLButtonElement>(this.parent, 'dialog button[data-function="install"]').hidden = false;
+      };
+
+      const installed = () => {
+        this.installPrompt = undefined;
+
+        this.installTab(null);
+      };
+
+      window.addEventListener("beforeinstallprompt", prompt);
+      window.addEventListener("appinstalled", installed);
+      unmountEvents.push(() => {
+        window.removeEventListener("beforeinstallprompt", prompt);
+        window.removeEventListener("appinstalled", installed);
+      });
+    }
+
     // full screen: the whole page goes there (not only the game), so the dialogs and the toasts work as usual.
     // It can be left also without the button (Esc, a gesture of the system), so the state is read from the browser
     {
@@ -678,10 +782,15 @@ class Rubiks {
       // already: then there is nothing to turn on. The same media query matches also after the button did it.
       const app = window.matchMedia("(display-mode: fullscreen)");
 
+      // iPad can do it (iPhone can't at all), but Safari takes quick taps on the tiles for typing on a fake keyboard
+      // and stops the game with a warning ("It looks like you are typing while in full screen"), a page can't turn
+      // it off. So no button there: full screen comes with installing the game, see the tab "Install" above
+      const ios = isIOS();
+
       const event = () => {
         const on = Boolean(document.fullscreenElement);
 
-        button.hidden = !document.fullscreenEnabled || (!on && app.matches);
+        button.hidden = !document.fullscreenEnabled || ios || (!on && app.matches);
 
         this.parent.classList.toggle("fullscreen", on);
 
@@ -926,6 +1035,12 @@ class Rubiks {
           this.init();
 
           this.optionsClose();
+
+          return;
+        }
+
+        if (target.matches(`dialog[data-function="options"] button[data-function="install"]`)) {
+          this.install();
 
           return;
         }
@@ -1325,9 +1440,33 @@ class Rubiks {
   }
 
   /**
+   * Button in the tab "Install": opens the installation window of the browser (Chrome / Edge / Android).
+   * When the player agrees the browser sends "appinstalled" and the tab disappears (see init())
+   */
+  async install() {
+    const prompt = this.installPrompt;
+
+    if (!prompt) {
+      return;
+    }
+
+    // the browser allows to use it only once: after a refusal what is left is the menu of the browser,
+    // described in the tab just under the button
+    this.installPrompt = undefined;
+
+    q<HTMLButtonElement>(this.parent, 'dialog button[data-function="install"]').hidden = true;
+
+    try {
+      await prompt.prompt();
+    } catch (e) {
+      // nothing to do: the description of the other way is still there
+    }
+  }
+
+  /**
    * Shows a short message in the bottom left corner for a moment
    */
-  toast(text: string) {
+  toast(text: string, ms: number = 1800) {
     const element = q(this.parent, ".toast");
 
     element.textContent = text;
@@ -1336,7 +1475,7 @@ class Rubiks {
 
     clearTimeout(this.toastTimer);
 
-    this.toastTimer = setTimeout(() => element.classList.remove("show"), 1800);
+    this.toastTimer = setTimeout(() => element.classList.remove("show"), ms);
   }
 
   /**
