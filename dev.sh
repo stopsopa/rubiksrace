@@ -9,7 +9,7 @@
 #
 # Usage (from any directory):
 #
-#   /bin/bash dev.sh            (or: xx start)
+#   /bin/bash dev.sh            (or: xx dev)
 #
 # Ctrl+C stops everything. When tsc, esbuild or the server dies on its own, the script says which one and exits,
 # instead of silently showing logs of something which doesn't work anymore.

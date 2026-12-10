@@ -97,7 +97,7 @@ export NODE_OPTIONS=""
       description: `preprocessor + vendor + transpilation of each src/**/*.ts to *.js next to the original  [build.sh]`,
       confirm: false,
     },
-    [`start`]: {
+    [`dev`]: {
       command: `
 set -e        
 export NODE_OPTIONS=""        
@@ -128,7 +128,7 @@ set -e
 export NODE_OPTIONS=""
 pnpm run bundle "\${@}"
 `,
-      description: `esbuild: bundle pages/rubiksrace/leaderboard.entry.tsx (account of the leaderboard: firebase + react) to build/. Watch mode is part of: xx start`,
+      description: `esbuild: bundle pages/rubiksrace/leaderboard.entry.tsx (account of the leaderboard: firebase + react) to build/. Watch mode is part of: xx dev`,
     },
     [`test`]: {
       command: `

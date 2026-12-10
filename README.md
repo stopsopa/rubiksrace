@@ -34,7 +34,7 @@ Requirements: node (version in [.tool-versions](.tool-versions), at least 22.18)
 ```sh
 pnpm install
 
-/bin/bash dev.sh            # xx start        - tsc + esbuild in watch mode + server: http://localhost:4292/src/game.html
+/bin/bash dev.sh            # xx dev          - tsc + esbuild in watch mode + server: http://localhost:4292/src/game.html
 /bin/bash build.sh          # xx build        - one time build (the same is executed in github actions)
 pnpm run typecheck          # xx typecheck    - typechecking only, emits nothing (game, service worker, pages: three tsconfigs)
 pnpm run transpile          # xx transpile    - transpilation only, no typechecking
@@ -82,7 +82,7 @@ and are kept exactly as they are there, so they can be updated by copying again:
 | `pages/CustomStateGate.tsx`               | screen shown when signing in fails                                       |
 
 `pages/rubiksrace/leaderboard.entry.tsx` is the glue written for this game. It is bundled by esbuild together with
-react and firebase (`pnpm run bundle` / `xx bundle`, part of `build.sh`; `dev.sh` / `xx start` keeps it up to date in watch mode, the same way as the transpilation)
+react and firebase (`pnpm run bundle` / `xx bundle`, part of `build.sh`; `dev.sh` / `xx dev` keeps it up to date in watch mode, the same way as the transpilation)
 to `build/leaderboard.entry.bundle.js`. The bundle is about 400kB, so the game loads it only when the player taps "Sign in"
 (or at the start, when the player was signed in the last time). The game itself stays unbundled and knows nothing about
 react or firebase: the two sides talk through events on `window`, described at the top of that file.
